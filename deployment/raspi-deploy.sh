@@ -10,5 +10,5 @@ trap 'rm -rf "$release"' EXIT
 git archive "$tag" | tar -x -C "$release"
 docker compose --env-file "$repo/$env_file" -f "$release/$compose_file" -p "$project" config --quiet
 docker compose --env-file "$repo/$env_file" -f "$release/$compose_file" -p "$project" up -d --build --remove-orphans --wait
-curl --fail --silent --show-error http://localhost:8080/api/health >/dev/null
+curl --fail --silent --show-error http://localhost:6100/api/health >/dev/null
 echo "Raspberry Pi deployment completed for $tag"

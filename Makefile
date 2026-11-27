@@ -49,7 +49,7 @@ preflight-local:
 	@docker compose version >/dev/null || { echo "ERROR: Docker Compose is required"; exit 1; }
 	@test -f "$(COMPOSE_FILE)" || { echo "ERROR: missing $(COMPOSE_FILE)"; exit 1; }
 	@test -f "$(ENV_FILE)" || { echo "ERROR: missing $(ENV_FILE); copy .env.example to .env"; exit 1; }
-	@set -a; . "$(ENV_FILE)"; set +a; test -n "$$POSTGRES_PASSWORD"; test -n "$$ADMIN_INITIAL_PASSWORD"; test -n "$$CLOUDFLARE_TUNNEL_TOKEN"; test -n "$$VAPID_PRIVATE_KEY"; test -n "$$VAPID_PUBLIC_KEY"; test -n "$$VAPID_SUBJECT"
+	@set -a; . "$(ENV_FILE)"; set +a; test -n "$$POSTGRES_PASSWORD"; test -n "$$ADMIN_INITIAL_PASSWORD"; test -n "$$VAPID_PRIVATE_KEY"; test -n "$$VAPID_PUBLIC_KEY"; test -n "$$VAPID_SUBJECT"
 	@docker compose --env-file "$(ENV_FILE)" -f "$(COMPOSE_FILE)" config --quiet
 	@echo "Local preflight passed."
 
@@ -59,11 +59,11 @@ preflight-raspi:
 	@git rev-parse --verify "refs/tags/$(RELEASE_TAG)^{commit}" >/dev/null || { echo "ERROR: local tag does not exist"; exit 1; }
 	@test "$$(git cat-file -t "refs/tags/$(RELEASE_TAG)")" = tag || { echo "ERROR: release tag must be annotated"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "ERROR: working tree is dirty"; exit 1; }
-	@ssh "$(RASPI_HOST)" 'set -eu; command -v docker >/dev/null; docker compose version >/dev/null; test -d "$(RASPI_REPO_PATH)/.git"; test -f "$(RASPI_REPO_PATH)/$(ENV_FILE)"'
+	@ssh "$(RASPI_HOST)" 'set -eu; command -v docker >/dev/null; docker compose version >/dev/null; test -d "$(RASPI_REPO_PATH)/.git"; test -f "$(RASPI_REPO_PATH)/$(ENV_FILE)"; test -f "$(RASPI_REPO_PATH)/$(COMPOSE_FILE)"'
 	@echo "Raspberry Pi preflight passed for $(RELEASE_TAG)."
 
 up: preflight-local
-	@docker compose --env-file "$(ENV_FILE)" -f "$(COMPOSE_FILE)" -p "$(APP_NAME)" up -d --build --remove-orphans --scale cloudflared=0 --wait
+	@docker compose --env-file "$(ENV_FILE)" -f "$(COMPOSE_FILE)" -p "$(APP_NAME)" up -d --build --remove-orphans --wait
 	@echo "Aamod Ledger is running at http://localhost:$(WEB_PORT)"
 local-up: up
 
