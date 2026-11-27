@@ -14,6 +14,38 @@ Open `http://localhost:8080`.
 
 The initial admin seed and Alembic migration wiring are the next deployment-hardening step; never commit `.env` or credentials.
 
+## Make commands
+
+The Makefile follows the deployment workflow used by Fashion-hub and is the preferred interface for local and Raspberry Pi operations.
+
+```bash
+make help
+make preflight-local
+make up
+make status
+make health
+make logs-api
+make migrate
+make backup-db
+make down
+```
+
+For a Raspberry Pi deployment, use an annotated SemVer tag and the default SSH alias/path (`raspi`, `/home/ishan/projects/aamod-ledger`):
+
+```bash
+make preflight-raspi RELEASE_TAG=v0.1.0
+make deploy-raspi RELEASE_TAG=v0.1.0
+make remote-status
+make rollback RELEASE_TAG=v0.0.9
+```
+
+Override `RASPI_HOST`, `RASPI_REPO_PATH`, `ENV_FILE`, or `COMPOSE_FILE` when needed. Database backups are manual:
+
+```bash
+make remote-backup-db
+make restore-db FILE=backups/aamod-YYYYMMDD-HHMMSS.dump CONFIRM=YES
+```
+
 ## Product rules
 
 - Categories are Deposit, Expense, and Withdraw.
