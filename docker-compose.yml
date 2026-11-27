@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: aamod
+      POSTGRES_USER: aamod
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes:
+      - aamod_pg:/var/lib/postgresql/data
+    healthcheck: {test: [CMD-SHELL, 'pg_isready -U aamod -d aamod'], interval: 5s, timeout: 5s, retries: 10}
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://aamod:${POSTGRES_PASSWORD}@postgres:5432/aamod
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-ishan}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?set in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?set in .env}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?set in .env}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:?set in .env}
+    depends_on: {postgres: {condition: service_healthy}}
+  worker:
+    build: ./backend
+    command: python worker.py
+    environment:
+      DATABASE_URL: postgresql+psycopg://aamod:${POSTGRES_PASSWORD}@postgres:5432/aamod
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?set in .env}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?set in .env}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:?set in .env}
+    depends_on: {postgres: {condition: service_healthy}}
+  frontend:
+    build: ./frontend
+    depends_on: [api]
+    ports: ['8080:80']
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?set in .env}
+    depends_on: [frontend]
+volumes:
+  aamod_pg:
