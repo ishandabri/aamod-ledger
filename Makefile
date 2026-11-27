@@ -63,7 +63,7 @@ preflight-raspi:
 	@echo "Raspberry Pi preflight passed for $(RELEASE_TAG)."
 
 up: preflight-local
-	@docker compose --env-file "$(ENV_FILE)" -f "$(COMPOSE_FILE)" -p "$(APP_NAME)" up -d --build --remove-orphans --wait
+	@docker compose --env-file "$(ENV_FILE)" -f "$(COMPOSE_FILE)" -p "$(APP_NAME)" up -d --build --remove-orphans --scale cloudflared=0 --wait
 	@echo "Aamod Ledger is running at http://localhost:$(WEB_PORT)"
 local-up: up
 
@@ -91,7 +91,6 @@ status:
 health:
 	@docker compose --env-file "$(ENV_FILE)" -f "$(COMPOSE_FILE)" -p "$(APP_NAME)" ps --format json
 	@curl --fail --silent --show-error http://localhost:$(WEB_PORT)/api/health
-	@echo
 
 logs:
 	@docker compose --env-file "$(ENV_FILE)" -f "$(COMPOSE_FILE)" -p "$(APP_NAME)" logs -f --tail=200
@@ -127,7 +126,14 @@ restore-db:
 	@test "$(CONFIRM)" = YES || exit 2
 	@docker compose --env-file "$(ENV_FILE)" -f "$(COMPOSE_FILE)" -p "$(APP_NAME)" exec -T postgres pg_restore -U aamod -d aamod --clean --if-exists < "$(FILE)"
 
-deploy: deploy-raspi
+deploy:
+ifeq ($(DEPLOY_TARGET),local)
+	@$(MAKE_CMD) --no-print-directory up
+else ifeq ($(DEPLOY_TARGET),raspi)
+	@$(MAKE_CMD) --no-print-directory deploy-raspi
+else
+	@echo "ERROR: DEPLOY_TARGET must be local or raspi"; exit 2
+endif
 
 deploy-raspi: preflight-raspi
 	@ssh "$(RASPI_HOST)" "bash -s -- '$(RASPI_REPO_PATH)' '$(RELEASE_TAG)' '$(ENV_FILE)' '$(COMPOSE_FILE)' '$(APP_NAME)'" < deployment/raspi-deploy.sh

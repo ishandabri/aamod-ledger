@@ -1,9 +1,11 @@
 from logging.config import fileConfig
+import os
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 from app.main import Base
 config=context.config
-if config.config_file_name: fileConfig(config.config_file_name)
+if config.config_file_name and config.get_section('loggers'): fileConfig(config.config_file_name)
+if os.environ.get('DATABASE_URL'): config.set_main_option('sqlalchemy.url', os.environ['DATABASE_URL'])
 target_metadata=Base.metadata
 def run_migrations_offline():
     context.configure(url=config.get_main_option('sqlalchemy.url'),target_metadata=target_metadata,literal_binds=True,compare_type=True)
