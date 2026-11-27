@@ -12,6 +12,8 @@ docker compose up --build
 
 Open `http://localhost:8080`.
 
+The frontend host port is controlled by `WEB_PORT` and defaults to `6100`. Keep `WEB_PORT=6100` for local and Raspberry Pi deployments; the Cloudflare Tunnel should route to the frontend service internally rather than exposing a separate public port.
+
 The initial admin seed and Alembic migration wiring are the next deployment-hardening step; never commit `.env` or credentials.
 
 ## Make commands
