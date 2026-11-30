@@ -43,7 +43,13 @@ Install the Playwright test package and Chromium once per development machine:
 cd frontend
 npm install
 npx playwright install chromium
+npm run test:e2e
 ```
+
+The checked-in end-to-end flow uses mocked API data to verify editing an entry
+and opening its before/after history without changing the local ledger. It runs
+at the four required mobile/tablet orientations; use the local-stack browser
+matrix for the additional desktop `1440 x 900` visual check.
 
 ## Make commands
 
