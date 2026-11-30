@@ -5,7 +5,7 @@ from sqlalchemy import select
 from app.main import SessionLocal,NotificationOutbox,PushSubscription
 def run_once():
     with SessionLocal() as s:
-        rows=s.scalars(select(NotificationOutbox).where(NotificationOutbox.delivered_at.is_(None),NotificationOutbox.failed_at.is_(None)).order_by(NotificationOutbox.id).limit(25)).all()
+        rows=s.scalars(select(NotificationOutbox).where(NotificationOutbox.delivered_at.is_(None),NotificationOutbox.failed_at.is_(None)).order_by(NotificationOutbox.id).limit(25).with_for_update(skip_locked=True)).all()
         for row in rows:
             row.attempts+=1; subs=s.scalars(select(PushSubscription).where(PushSubscription.user_id==row.recipient_id,PushSubscription.active.is_(True))).all()
             try:

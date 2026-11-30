@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from passlib.context import CryptContext
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import Boolean, Date, DateTime, Enum as SAEnum, ForeignKey, Integer, JSON, String, Text, create_engine, select
+from sqlalchemy import Boolean, Date, DateTime, Enum as SAEnum, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 DATABASE_URL=os.environ.get('DATABASE_URL','sqlite:///./aamod.db')
@@ -25,7 +25,7 @@ class LedgerEntry(Base):
 class OpeningBalance(Base):
     __tablename__='opening_balances'; id:Mapped[int]=mapped_column(primary_key=True); amount:Mapped[int]=mapped_column(Integer,default=0); revision:Mapped[int]=mapped_column(Integer,default=1); updated_by:Mapped[int|None]=mapped_column(ForeignKey('users.id')); updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); editor:Mapped[User|None]=relationship()
 class AuditEvent(Base):
-    __tablename__='ledger_audits'; id:Mapped[int]=mapped_column(primary_key=True); entry_id:Mapped[int]=mapped_column(ForeignKey('ledger_entries.id'),index=True); actor_id:Mapped[int]=mapped_column(ForeignKey('users.id')); event_type:Mapped[str]=mapped_column(String(16)); revision:Mapped[int]=mapped_column(Integer); before:Mapped[dict|None]=mapped_column(JSON); after:Mapped[dict]=mapped_column(JSON); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); actor:Mapped[User]=relationship()
+    __tablename__='ledger_audits'; __table_args__=(UniqueConstraint('entry_id','revision',name='uq_ledger_audit_revision'),); id:Mapped[int]=mapped_column(primary_key=True); entry_id:Mapped[int]=mapped_column(ForeignKey('ledger_entries.id'),index=True); actor_id:Mapped[int]=mapped_column(ForeignKey('users.id')); event_type:Mapped[str]=mapped_column(String(16)); revision:Mapped[int]=mapped_column(Integer); before:Mapped[dict|None]=mapped_column(JSON); after:Mapped[dict]=mapped_column(JSON); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); actor:Mapped[User]=relationship()
 class PushSubscription(Base):
     __tablename__='push_subscriptions'; id:Mapped[int]=mapped_column(primary_key=True); user_id:Mapped[int]=mapped_column(ForeignKey('users.id'),index=True); endpoint:Mapped[str]=mapped_column(Text,unique=True); subscription:Mapped[dict]=mapped_column(JSON); active:Mapped[bool]=mapped_column(Boolean,default=True)
 class NotificationOutbox(Base):
@@ -45,7 +45,8 @@ class UserOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int;
 class LoginIn(BaseModel): username:str; password:str
 class PasswordChange(BaseModel): current_password:str; new_password:str=Field(min_length=8); confirm_password:str
 class UserCreate(BaseModel): username:str=Field(min_length=3,max_length=64); temporary_password:str=Field(min_length=8); role:Role=Role.member
-class EntryIn(BaseModel): effective_date:date; category:Category; description:str=Field(min_length=1,max_length=200); amount:int=Field(gt=0)
+class AdminPasswordReset(BaseModel): new_password:str=Field(min_length=8); confirm_password:str
+class EntryIn(BaseModel): effective_date:date; category:Category; description:str=Field(min_length=1,max_length=200); amount:int=Field(gt=0); revision:int|None=None
 class OpeningBalanceIn(BaseModel): amount:int=Field(ge=0)
 class PushIn(BaseModel): endpoint:str; keys:dict
 class PushConfig(BaseModel): public_key:str
@@ -108,9 +109,10 @@ def users(_:object=Depends(admin),s:Session=Depends(db)): return list(s.scalars(
 def push_config(_:object=Depends(current_user)):
     return {'public_key':os.environ.get('VAPID_PUBLIC_KEY','')}
 @app.post('/api/users/{user_id}/reset-password',response_model=UserOut)
-def reset_password(user_id:int, data:PasswordChange, _:object=Depends(admin), s:Session=Depends(db), __:None=Depends(csrf)):
+def reset_password(user_id:int, data:AdminPasswordReset, _:object=Depends(admin), s:Session=Depends(db), __:None=Depends(csrf)):
     u=s.get(User,user_id)
     if not u: raise HTTPException(404,'User not found')
+    if data.new_password!=data.confirm_password: raise HTTPException(400,'Passwords do not match')
     u.password_hash=pwd.hash(data.new_password); u.force_password_change=True; s.commit(); s.refresh(u); return u
 @app.post('/api/users/{user_id}/toggle-active',response_model=UserOut)
 def toggle_active(user_id:int, _:object=Depends(admin), s:Session=Depends(db), __:None=Depends(csrf)):
@@ -133,11 +135,13 @@ def opening_balance_history(_:object=Depends(current_user),s:Session=Depends(db)
     rows=s.scalars(select(OpeningBalanceAudit).where(OpeningBalanceAudit.opening_balance_id==1).order_by(OpeningBalanceAudit.revision.desc())).all(); return [{'revision':x.revision,'event_type':x.event_type,'actor':x.actor.username if x.actor else 'System','created_at':x.created_at,'before':x.before,'after':x.after} for x in rows]
 @app.post('/api/ledger')
 def add_entry(data:EntryIn,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
-    e=LedgerEntry(**data.model_dump(),created_by=u.id,updated_by=u.id); s.add(e); s.flush(); s.add(AuditEvent(entry_id=e.id,actor_id=u.id,event_type='created',revision=1,before=None,after=snapshot(e))); enqueue_notifications(s,u,e.category,e.description,'added'); s.commit(); s.refresh(e); return enrich([e],opening_balance(s).amount)[1]
+    e=LedgerEntry(**data.model_dump(exclude={'revision'}),created_by=u.id,updated_by=u.id); s.add(e); s.flush(); s.add(AuditEvent(entry_id=e.id,actor_id=u.id,event_type='created',revision=1,before=None,after=snapshot(e))); enqueue_notifications(s,u,e.category,e.description,'added'); s.commit(); s.refresh(e); return enrich([e],opening_balance(s).amount)[1]
 @app.put('/api/ledger/{entry_id}')
 def edit_entry(entry_id:int,data:EntryIn,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
-    e=s.get(LedgerEntry,entry_id)
+    e=s.scalar(select(LedgerEntry).where(LedgerEntry.id==entry_id).with_for_update())
     if not e: raise HTTPException(404,'Entry not found')
+    if data.revision is None: raise HTTPException(400,'Revision is required')
+    if data.revision != e.revision: raise HTTPException(409,'Entry changed since it was loaded; refresh and try again')
     before=snapshot(e); e.effective_date=data.effective_date; e.category=data.category; e.description=data.description; e.amount=data.amount; e.updated_by=u.id; e.updated_at=datetime.now(timezone.utc); e.revision+=1; s.add(AuditEvent(entry_id=e.id,actor_id=u.id,event_type='edited',revision=e.revision,before=before,after=snapshot(e))); enqueue_notifications(s,u,e.category,e.description,'updated'); s.commit(); s.refresh(e); return enrich([e],opening_balance(s).amount)[1]
 @app.get('/api/ledger/{entry_id}/history')
 def history(entry_id:int,_:object=Depends(current_user),s:Session=Depends(db)):

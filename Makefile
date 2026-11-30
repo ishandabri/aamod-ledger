@@ -81,6 +81,7 @@ test:
 
 test-api:
 	@python -m compileall backend
+	@python -m unittest discover -s backend -p 'test_*.py'
 
 test-frontend:
 	@cd frontend && npm run build
