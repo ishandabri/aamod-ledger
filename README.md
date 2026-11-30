@@ -29,6 +29,9 @@ Every UI review covers these viewport orientations:
 - Tablet portrait: `768 × 1024`
 - Tablet landscape: `1024 × 768`
 
+Also validate desktop at `1440 x 900` in addition to the four mobile/tablet
+orientations.
+
 Capture the viewport, route or user flow, and observed result in the review
 report. Check that navigation, forms, ledger tables, focus states, and PWA
 content remain usable at each size. Do not treat a desktop-only check as

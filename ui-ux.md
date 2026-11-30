@@ -31,6 +31,9 @@
 - Design for keyboard use, responsive layouts, and accessible contrast.
 - Use a light, minimal shadcn-inspired design system with Lucide-style icons.
 - Keep the interface mobile-first, then enhance it for larger viewports.
+- Validate desktop at `1440 x 900` in addition to the four mobile and tablet
+  orientations; larger screens should improve hierarchy without adding a
+  separate interaction model.
 
 ## Control Tokens
 
@@ -67,6 +70,8 @@ Button radii are `8px`. Use `16px` horizontal padding for medium and large text 
 - **Ledger:** use `screens/ledger-concept-v2.png` as the layout direction. Present Date, Category, Description, Debit, Credit, and Running Balance in a mobile-readable accounting layout. Provide search and date/category filters, plus a visible add-entry action.
 - **Entry history:** an entry with edits shows the compact text action **“Edited · View history”** beneath its description. Opening it presents an immutable, chronological timeline of creation and edit events, including actor, timestamp, and before/after values.
 - **No replay mode:** do not use a clock-rewind/replay icon, a replay screen, or previous/next revision controls. The history timeline is the single audit interaction.
+- Format history changes as readable before/after values while keeping the
+  timeline chronological and focused on financial events.
 - **Bottom navigation:** contain exactly two destinations: Dashboard and Ledger. Do not add Insights, Household, Budgets, Reports, or More to the first-release navigation.
 
 The current approved design assets are `login-concept-v3.png`, `dashboard-concept-v2.png`, `ledger-concept-v2.png`, and `change-password-concept-v1.png`. Earlier variants and replay concepts are retained as design history only and are not implementation references.

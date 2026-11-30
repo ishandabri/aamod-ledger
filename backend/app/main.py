@@ -41,7 +41,7 @@ def seed_admin():
             s.add(User(username=username,password_hash=pwd.hash(initial),role=Role.admin,force_password_change=True)); s.commit()
         if not s.get(OpeningBalance,1):
             s.add(OpeningBalance(id=1,amount=0,revision=1)); s.flush(); s.add(OpeningBalanceAudit(opening_balance_id=1,actor_id=None,event_type='created',revision=1,before=None,after={'amount':0})); s.commit()
-class UserOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; username:str; role:Role; force_password_change:bool
+class UserOut(BaseModel): model_config=ConfigDict(from_attributes=True); id:int; username:str; role:Role; active:bool; force_password_change:bool
 class LoginIn(BaseModel): username:str; password:str
 class PasswordChange(BaseModel): current_password:str; new_password:str=Field(min_length=8); confirm_password:str
 class UserCreate(BaseModel): username:str=Field(min_length=3,max_length=64); temporary_password:str=Field(min_length=8); role:Role=Role.member
