@@ -5,6 +5,10 @@
 - Make balances, entries, and trends easy to understand at a glance.
 - Optimize frequent ledger actions for speed and confidence.
 - Use clear feedback for saves, validation errors, and destructive actions.
+- Validate important screens in mobile portrait (`390 × 844`), mobile landscape
+  (`844 × 390`), tablet portrait (`768 × 1024`), and tablet landscape
+  (`1024 × 768`). Keep navigation, forms, ledger tables, focus states, and PWA
+  content usable without accidental horizontal overflow.
 
 ## Account Access
 

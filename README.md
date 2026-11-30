@@ -16,6 +16,32 @@ The frontend host port is controlled by `WEB_PORT` and defaults to `6100`. Keep 
 
 The ledger always starts with a zero-value Opening balance row. It is included in running-balance calculations, has its own audit history, and can only be changed through the admin backend endpoint; normal users cannot edit it from the UI. Never commit `.env` or credentials.
 
+## Browser and visual testing
+
+The web app is a mobile-first PWA. Use Playwright with the local stack for
+visual and browser-flow checks. Start the stack, confirm it is healthy, then
+run the relevant Playwright test or inspection against `http://localhost:6100`.
+
+Every UI review covers these viewport orientations:
+
+- Mobile portrait: `390 × 844`
+- Mobile landscape: `844 × 390`
+- Tablet portrait: `768 × 1024`
+- Tablet landscape: `1024 × 768`
+
+Capture the viewport, route or user flow, and observed result in the review
+report. Check that navigation, forms, ledger tables, focus states, and PWA
+content remain usable at each size. Do not treat a desktop-only check as
+evidence that the mobile-first layout works.
+
+Install the Playwright test package and Chromium once per development machine:
+
+```powershell
+cd frontend
+npm install
+npx playwright install chromium
+```
+
 ## Make commands
 
 The Makefile follows the deployment workflow used by Fashion-hub and is the preferred interface for local and Raspberry Pi operations.
