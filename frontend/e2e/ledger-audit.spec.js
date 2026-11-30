@@ -15,7 +15,9 @@ test('editing an entry exposes before and after history', async ({ page }) => {
   })
 
   await page.goto('/')
+  await page.locator('.content').evaluate(element => { element.scrollTop = 120 })
   await page.getByRole('button', { name: 'Ledger' }).click()
+  await expect.poll(() => page.locator('.content').evaluate(element => element.scrollTop)).toBe(0)
   await page.getByRole('button', { name: 'Edit' }).click()
   await page.getByLabel('Description').fill('Updated groceries')
   await page.getByRole('button', { name: 'Save changes' }).click()
