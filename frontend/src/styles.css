@@ -102,7 +102,8 @@ nav button.active { color: #1f1b16; font-weight: 600; }
 .bar-col:hover .chart-tooltip, .chart-tooltip.visible { opacity: 1; transform: translate(-50%, 0); }
 .user-row small { display: block; }
 .row-actions { align-items: center; }
-.modal label:nth-of-type(4)::after { content: 'Whole rupees only'; color: #7b7266; font-size: 12px; font-weight: 400; }
+.modal input[type='number'] { -moz-appearance: textfield; }
+.modal input[type='number']::-webkit-inner-spin-button, .modal input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .danger-link { padding-inline: 4px; }
 .input-full { width: var(--input-full); }
 .input-compact { width: var(--input-compact); }
