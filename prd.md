@@ -45,6 +45,7 @@ A household needs a simple, reliable way to see pooled contributions, shared exp
 - The global Opening balance has an effective date. Entries before it or after the current Asia/Kolkata date are invalid. Expense and Withdraw are separate categories but both reduce the shared balance; any mutation that would make the balance negative is blocked.
 - If the global Opening balance effective date is not configured, show an inline setup form on Ledger for administrators to set the whole-INR amount and effective date. Members may view the setup state but cannot save it.
 - Deletes require a reason, hide the entry from the active ledger, and create an immutable deleted audit event. Deleted entries remain available in a read-only Deleted entries view.
+- Deleted entries follow the selected Ledger month using each entry’s effective date.
 - Month activity history is grouped by the Asia/Kolkata timestamp of the audit event and includes creates, edits, deletes, and global opening-balance changes.
 
 ### Accounts and Categories

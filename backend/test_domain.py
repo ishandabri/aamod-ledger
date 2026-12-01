@@ -1,7 +1,8 @@
 import unittest
-from datetime import date
+from datetime import date, datetime, timezone
 
-from app.main import Base, Category, LedgerEntry, OpeningBalance, enrich, monthly_rows, snapshot
+from app.main import Base, Category, LedgerEntry, OpeningBalance, deleted_rows, enrich, monthly_rows, snapshot
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -52,6 +53,21 @@ class LedgerDomainTests(unittest.TestCase):
             self.assertFalse(result['configured'])
             self.assertIsNone(result['opening_date'])
             self.assertEqual(result['rows'], [])
+
+    def test_deleted_rows_follow_effective_month(self):
+        with Session(self.engine) as s:
+            s.add(OpeningBalance(id=1, amount=1000, effective_date=date(2026, 1, 1)))
+            s.add_all([
+                LedgerEntry(effective_date=date(2026, 1, 31), category=Category.expense, description='January', amount=50, revision=2, created_by=1, updated_by=1, deleted_at=datetime(2026, 2, 1, tzinfo=timezone.utc), deletion_reason='Duplicate'),
+                LedgerEntry(effective_date=date(2026, 2, 1), category=Category.expense, description='February', amount=60, revision=2, created_by=1, updated_by=1, deleted_at=datetime(2026, 2, 2, tzinfo=timezone.utc), deletion_reason='Duplicate'),
+            ])
+            s.commit()
+            self.assertEqual([row.description for row in deleted_rows(s, '2026-02')], ['February'])
+
+    def test_deleted_rows_reject_invalid_month(self):
+        with Session(self.engine) as s:
+            with self.assertRaises(HTTPException):
+                deleted_rows(s, '2026-13')
 
 
 if __name__ == '__main__':

@@ -70,6 +70,9 @@ def admin(u=Depends(current_user)):
 TZ=ZoneInfo('Asia/Kolkata')
 def snapshot(e): return {'effective_date':e.effective_date.isoformat(),'category':e.category.value,'description':e.description,'amount':e.amount}
 def entries(s,include_deleted=False): return list(s.scalars(select(LedgerEntry).where(LedgerEntry.deleted_at.is_(None) if not include_deleted else True).order_by(LedgerEntry.effective_date,LedgerEntry.created_at,LedgerEntry.id)))
+def deleted_rows(s,month):
+    start,end=month_bounds(month)
+    return list(s.scalars(select(LedgerEntry).where(LedgerEntry.deleted_at.is_not(None),LedgerEntry.effective_date>=start,LedgerEntry.effective_date<=end).order_by(LedgerEntry.effective_date,LedgerEntry.created_at,LedgerEntry.id)))
 def opening_balance(s): return s.get(OpeningBalance,1) or OpeningBalance(id=1,amount=0,revision=1)
 def enrich(rows,opening=0,opening_date=date.min):
     balance=opening; out=[{'id':0,'effective_date':opening_date,'category':'opening','description':'Opening balance','amount':opening,'revision':1,'created_at':None,'updated_at':None,'debit':0,'credit':opening,'balance':opening,'edited':True,'calculated':False}]
@@ -198,8 +201,9 @@ def delete_entry(entry_id:int,data:DeleteIn,u=Depends(current_user),s:Session=De
 def history(entry_id:int,_:object=Depends(current_user),s:Session=Depends(db)):
     rows=s.scalars(select(AuditEvent).where(AuditEvent.entry_id==entry_id).order_by(AuditEvent.revision.desc())).all(); return [{'revision':x.revision,'event_type':x.event_type,'actor':x.actor.username,'created_at':x.created_at,'before':x.before,'after':x.after} for x in rows]
 @app.get('/api/ledger/deleted')
-def deleted_entries(_:object=Depends(current_user),s:Session=Depends(db)):
-    return [{'id':e.id,'effective_date':e.effective_date,'category':e.category,'description':e.description,'amount':e.amount,'revision':e.revision,'deleted_at':e.deleted_at,'deletion_reason':e.deletion_reason} for e in entries(s,True) if e.deleted_at]
+def deleted_entries(month:str|None=None,_:object=Depends(current_user),s:Session=Depends(db)):
+    if not month: month=datetime.now(TZ).strftime('%Y-%m')
+    return [{'id':e.id,'effective_date':e.effective_date,'category':e.category,'description':e.description,'amount':e.amount,'revision':e.revision,'deleted_at':e.deleted_at,'deletion_reason':e.deletion_reason} for e in deleted_rows(s,month)]
 @app.get('/api/ledger/activity')
 def ledger_activity(month:str|None=None,_:object=Depends(current_user),s:Session=Depends(db)):
     if not month: month=datetime.now(TZ).strftime('%Y-%m')
