@@ -44,6 +44,15 @@ class LedgerDomainTests(unittest.TestCase):
             self.assertFalse(result['has_closing'])
             self.assertEqual(len(result['rows']), 1)
 
+    def test_unconfigured_month_returns_setup_state(self):
+        with Session(self.engine) as s:
+            s.add(OpeningBalance(id=1, amount=0))
+            s.commit()
+            result = monthly_rows(s, '2026-12')
+            self.assertFalse(result['configured'])
+            self.assertIsNone(result['opening_date'])
+            self.assertEqual(result['rows'], [])
+
 
 if __name__ == '__main__':
     unittest.main()

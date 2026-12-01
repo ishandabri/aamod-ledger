@@ -43,6 +43,7 @@ A household needs a simple, reliable way to see pooled contributions, shared exp
 - Each timeline event must show actor, timestamp, changed fields, and before/after values. Notification delivery is not part of this timeline.
 - The Ledger page is selected by one `YYYY-MM` month field and stores the selection in the URL. Each month shows its carried-forward Opening balance; completed months show Closing balance, and the current month shows a provisional Closing balance only when it has entries. Empty current and future months omit Closing balance.
 - The global Opening balance has an effective date. Entries before it or after the current Asia/Kolkata date are invalid. Expense and Withdraw are separate categories but both reduce the shared balance; any mutation that would make the balance negative is blocked.
+- If the global Opening balance effective date is not configured, show an inline setup form on Ledger for administrators to set the whole-INR amount and effective date. Members may view the setup state but cannot save it.
 - Deletes require a reason, hide the entry from the active ledger, and create an immutable deleted audit event. Deleted entries remain available in a read-only Deleted entries view.
 - Month activity history is grouped by the Asia/Kolkata timestamp of the audit event and includes creates, edits, deletes, and global opening-balance changes.
 
@@ -55,6 +56,7 @@ A household needs a simple, reliable way to see pooled contributions, shared exp
 
 - Provide two primary pages: Dashboard and Ledger.
 - Select one ledger month, category, and search text.
+- Ledger search is debounced by 500 ms and matches date, category, description, debit, credit, and running balance within the selected month.
 - Display totals that clearly reflect active filters within the selected month.
 - Dashboard shows available balance, Deposit, Expense, and Withdrawal KPIs, the three most recent activities, and a last-six-month visual.
 

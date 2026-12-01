@@ -96,20 +96,26 @@ def validate_non_negative(s,opening_amount=None):
         balance += e.amount if e.category is Category.deposit else -e.amount
         if balance<0: raise HTTPException(400,'This change would make the shared balance negative')
 def monthly_rows(s,month,q=None,category=None):
-    ob=require_opening(s); start,end=month_bounds(month); opening_month=date(ob.effective_date.year,ob.effective_date.month,1)
+    ob=opening_balance(s); start,end=month_bounds(month)
+    if not ob.effective_date: return {'month':month,'opening_date':None,'today':datetime.now(TZ).date().isoformat(),'configured':False,'rows':[],'has_closing':False}
+    opening_month=date(ob.effective_date.year,ob.effective_date.month,1)
     if start<opening_month: raise HTTPException(400,'Selected month is before the ledger opening month')
     all_rows=enrich(entries(s),ob.amount,ob.effective_date); month_rows=[x for x in all_rows[1:] if start<=x['effective_date']<=end]
     before=[x for x in all_rows if x['category']!='opening' and x['effective_date']<start]
     opening_amount=ob.amount if start==opening_month else (before[-1]['balance'] if before else ob.amount)
     opening_date=ob.effective_date if start==opening_month else start
     opening_row={'id':0,'effective_date':opening_date,'category':'opening','description':'Opening balance','amount':opening_amount,'revision':1,'created_at':None,'updated_at':None,'debit':0,'credit':opening_amount,'balance':opening_amount,'edited':True,'calculated':start!=opening_month}
-    filtered=[x for x in month_rows if (not q or q.lower() in x['description'].lower()) and (not category or x['category']==category)]
+    def matches(x):
+        if not q: return True
+        text=' '.join(str(x.get(key,'')) for key in ('effective_date','category','description','debit','credit','balance')).lower()
+        return q.lower() in text
+    filtered=[x for x in month_rows if matches(x) and (not category or x['category']==category)]
     today=datetime.now(TZ).date(); completed=end<today; has_entries=bool(month_rows); show_close=completed or (start<=today<=end and has_entries)
     closing=[]
     if show_close:
         ending=month_rows[-1]['balance'] if month_rows else opening_amount
         closing=[{'id':-1,'effective_date':end,'category':'closing','description':'Closing balance','amount':ending,'revision':1,'created_at':None,'updated_at':None,'debit':0,'credit':0,'balance':ending,'edited':False,'calculated':True}]
-    return {'month':month,'opening_date':ob.effective_date.isoformat(),'today':today.isoformat(),'rows':[opening_row]+filtered+closing,'has_closing':bool(closing)}
+    return {'month':month,'opening_date':ob.effective_date.isoformat(),'today':today.isoformat(),'configured':True,'rows':[opening_row]+filtered+closing,'has_closing':bool(closing)}
 def enqueue_notifications(s:Session,actor:User,category:Category,description:str,action:str):
     label='Withdrawal' if category is Category.withdraw else category.value.title(); payload={'title':f'{label} {action}','body':f'{actor.username} {action} {description}.' + (' View history for details.' if action=='updated' else '')}
     for recipient in s.scalars(select(User).where(User.active.is_(True),User.id!=actor.id)):
@@ -160,9 +166,9 @@ def create_user(data:UserCreate, _:object=Depends(admin),s:Session=Depends(db),_
     if s.scalar(select(User).where(User.username==data.username)): raise HTTPException(409,'Username already exists')
     u=User(username=data.username,password_hash=pwd.hash(data.temporary_password),role=data.role,force_password_change=True); s.add(u); s.commit(); s.refresh(u); return u
 @app.get('/api/ledger')
-def ledger(month:str|None=None,q:str|None=None,category:Category|None=None,_:object=Depends(current_user),s:Session=Depends(db)):
+def ledger(month:str|None=None,q:str|None=None,category:Category|None=None,u=Depends(current_user),s:Session=Depends(db)):
     if not month: month=datetime.now(TZ).strftime('%Y-%m')
-    return monthly_rows(s,month,q,category)
+    result=monthly_rows(s,month,q,category); result['can_configure']=u.role is Role.admin; return result
 @app.put('/api/ledger/opening-balance')
 def update_opening_balance(data:OpeningBalanceIn,u=Depends(admin),s:Session=Depends(db),_:None=Depends(csrf)):
     if data.effective_date>datetime.now(TZ).date(): raise HTTPException(400,'Global opening date cannot be in the future')

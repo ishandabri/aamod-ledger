@@ -16,6 +16,8 @@ The frontend host port is controlled by `WEB_PORT` and defaults to `6100`. Keep 
 
 The ledger starts with one global Opening balance amount and effective date. It is included in running-balance calculations, has its own audit history, and can only be changed through the admin backend endpoint; normal users cannot edit it from the UI. The Ledger page is viewed one calendar month at a time using `?month=YYYY-MM`; calculated opening and closing rows are shown according to the month state. Normal entries cannot precede the global opening date, use future dates, or make the shared balance negative. Deleted entries are hidden from the active ledger but retained permanently in immutable history. Never commit `.env` or credentials.
 
+If the global opening date is not configured, Ledger shows an inline setup form to administrators. The form stores a whole-INR opening amount and effective date through the audited opening-balance endpoint; members cannot save the setup.
+
 ## Browser and visual testing
 
 The web app is a mobile-first PWA. Use Playwright with the local stack for

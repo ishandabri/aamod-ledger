@@ -51,6 +51,7 @@ Use design tokens for control sizing; do not introduce one-off field widths or b
 | `input-compact` | `160px` | Compact filters and short desktop form fields |
 | `input-short` | `112px` | Small numeric or tightly constrained fields |
 | `input-date` | `144px` | Date fields and date filters |
+| `input-month` | `192px` | Ledger month picker; wide enough for the native month label and calendar affordance |
 | `input-amount` | `144px` | Whole-INR amount fields |
 
 All touch input fields use a `44px` height. Input radii are `8px`; horizontal padding is `12px` for compact fields and `16px` for standard fields.
@@ -72,6 +73,8 @@ Button radii are `8px`. Use `16px` horizontal padding for medium and large text 
 - **Login:** use the approved `screens/login-concept-v3.png` composition. The primary action label is exactly **“Sign In”**.
 - **Dashboard:** use `screens/dashboard-concept-v2.png`. Show available shared-pool balance, Deposit, Expense, and Withdrawal KPIs, a visual covering the **last 6 months**, and the three most recent activities. Monthly chart values are available on desktop hover and touch tap.
 - **Ledger:** use `screens/ledger-concept-v2.png` as the layout direction. Present Date, Category, Description, Debit, Credit, and Running Balance in a mobile-readable accounting layout. Provide search and date/category filters, plus a visible add-entry action.
+- When the global opening balance date is not configured, show an inline admin-only setup form for the whole-INR opening amount and effective date. Members see the setup state but cannot save it.
+- Ledger search uses a 500 ms debounce and matches the selected month’s date, category, description, debit, credit, and running balance text.
 - **Entry history:** an entry with edits shows the compact text action **“Edited · View history”** beneath its description. Opening it presents an immutable, chronological timeline of creation and edit events, including actor, timestamp, and before/after values.
 - **No replay mode:** do not use a clock-rewind/replay icon, a replay screen, or previous/next revision controls. The history timeline is the single audit interaction.
 - Format history changes as readable before/after values while keeping the
