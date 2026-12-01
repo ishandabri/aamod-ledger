@@ -68,6 +68,8 @@ All touch input fields use a `44px` height. Input radii are `8px`; horizontal pa
 
 Button radii are `8px`. Use `16px` horizontal padding for medium and large text buttons. Inputs use the Input Width Family; buttons use the Button Size Family, even where the controls appear visually similar.
 
+Modal dialogs use one `button-icon-sm` close control in the top-right corner. Do not add a second Cancel button; closing a dialog must remain available even when a required field is empty.
+
 ## Approved Screens
 
 - **Login:** use the approved `screens/login-concept-v3.png` composition. The primary action label is exactly **“Sign In”**.
