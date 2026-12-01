@@ -211,7 +211,7 @@ def dashboard(_:object=Depends(current_user),s:Session=Depends(db)):
     for offset in range(5,-1,-1):
         index=now.year*12+now.month-1-offset; year,month=divmod(index,12); month+=1
         months.append({'label':date(year,month,1).strftime('%b'),'total':sum(x['debit'] for x in rows if x['effective_date'].year==year and x['effective_date'].month==month)})
-    return {'balance':rows[-1]['balance'] if rows else 0,'deposits':sum(x['credit'] for x in rows if x['category'] is Category.deposit),'expenses':sum(x['debit'] for x in rows if x['category'] is Category.expense),'withdrawals':sum(x['debit'] for x in rows if x['category'] is Category.withdraw),'months':months,'recent':rows[-5:][::-1]}
+    return {'balance':rows[-1]['balance'] if rows else 0,'deposits':sum(x['credit'] for x in rows if x['category'] is Category.deposit),'expenses':sum(x['debit'] for x in rows if x['category'] is Category.expense),'withdrawals':sum(x['debit'] for x in rows if x['category'] is Category.withdraw),'months':months,'recent':rows[-3:][::-1]}
 @app.post('/api/push/subscribe')
 def subscribe(data:PushIn,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
     existing=s.scalar(select(PushSubscription).where(PushSubscription.endpoint==data.endpoint)); existing.user_id=u.id if existing else None

@@ -56,7 +56,7 @@ A household needs a simple, reliable way to see pooled contributions, shared exp
 - Provide two primary pages: Dashboard and Ledger.
 - Select one ledger month, category, and search text.
 - Display totals that clearly reflect active filters within the selected month.
-- Dashboard shows available balance, Deposit, Expense, and Withdrawal KPIs, recent activity, and a last-six-month visual.
+- Dashboard shows available balance, Deposit, Expense, and Withdrawal KPIs, the three most recent activities, and a last-six-month visual.
 
 ### Data Integrity and Safety
 

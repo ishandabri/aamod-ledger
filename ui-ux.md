@@ -34,6 +34,10 @@
 - Validate desktop at `1440 x 900` in addition to the four mobile and tablet
   orientations; larger screens should improve hierarchy without adding a
   separate interaction model.
+- Keep scrolling at the viewport edge. The page uses the thin scrollbar on
+  `html`; `.content` must remain in normal document flow without its own
+  vertical scrollbar. Because bottom navigation is fixed, retain bottom page
+  padding so the final card can scroll above it.
 
 ## Control Tokens
 
@@ -66,7 +70,7 @@ Button radii are `8px`. Use `16px` horizontal padding for medium and large text 
 ## Approved Screens
 
 - **Login:** use the approved `screens/login-concept-v3.png` composition. The primary action label is exactly **“Sign In”**.
-- **Dashboard:** use `screens/dashboard-concept-v2.png`. Show available shared-pool balance, Deposit, Expense, and Withdrawal KPIs, a visual covering the **last 6 months**, and recent activity.
+- **Dashboard:** use `screens/dashboard-concept-v2.png`. Show available shared-pool balance, Deposit, Expense, and Withdrawal KPIs, a visual covering the **last 6 months**, and the three most recent activities. Monthly chart values are available on desktop hover and touch tap.
 - **Ledger:** use `screens/ledger-concept-v2.png` as the layout direction. Present Date, Category, Description, Debit, Credit, and Running Balance in a mobile-readable accounting layout. Provide search and date/category filters, plus a visible add-entry action.
 - **Entry history:** an entry with edits shows the compact text action **“Edited · View history”** beneath its description. Opening it presents an immutable, chronological timeline of creation and edit events, including actor, timestamp, and before/after values.
 - **No replay mode:** do not use a clock-rewind/replay icon, a replay screen, or previous/next revision controls. The history timeline is the single audit interaction.

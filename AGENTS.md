@@ -24,6 +24,7 @@
 - Implement PWA update handling so a newly deployed version activates automatically without a user hard refresh, while protecting unsaved form data and in-flight ledger mutations.
 - Check for new versions only at app open/foreground and screen navigation, never through periodic polling.
 - Use the Input Width Family and Button Size Family defined in `ui-ux.md`; do not add one-off input widths or button dimensions.
+- Keep app scrolling on the viewport: do not add `overflow-y: auto` or `overflow-y: scroll` to `.content` or another page wrapper. Preserve the thin viewport scrollbar rules on `html`, and keep enough bottom padding for the fixed navigation bar.
 
 ## Communication
 

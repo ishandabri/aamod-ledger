@@ -7,6 +7,7 @@ html::-webkit-scrollbar-thumb:hover { background: #7b7266; }
 body { margin: 0; }
 button, input, select { font: inherit; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #b88b4a; outline-offset: 2px; }
+/* Keep one thin scrollbar at the viewport edge; .content must not become a nested scroller. */
 .app { min-height: 100dvh; }
 header { height: 60px; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: #fdfbf7; border-bottom: 1px solid #1f1b1614; z-index: 2; }
 .brand, .profile { display: flex; gap: 8px; align-items: center; }
@@ -91,13 +92,15 @@ nav button.active { color: #1f1b16; font-weight: 600; }
 .bars { display: flex; gap: 16px; height: 160px; margin-top: 16px; }
 .chart-axis { width: 70px; display: flex; flex-direction: column; justify-content: space-between; color: #7b7266; font-size: 11px; text-align: right; padding-bottom: 20px; }
 .bar-grid { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; border-bottom: 1px solid #1f1b1630; align-items: end; }
-.bar-col { height: 100%; display: grid; grid-template-rows: 1fr auto; gap: 8px; align-items: end; text-align: center; }
+.bar-col { height: 100%; position: relative; display: grid; grid-template-rows: 1fr auto; gap: 8px; align-items: end; text-align: center; cursor: pointer; }
 .bar-track { height: 100%; display: flex; align-items: end; justify-content: center; }
 .bar { width: min(32px, 70%); min-height: 0; border-radius: 6px 6px 0 0; background: #b88b4a; }
+.chart-tooltip { position: absolute; top: -8px; left: 50%; z-index: 1; padding: 4px 8px; border: 1px solid #1f1b1630; border-radius: 6px; background: #1f1b16; color: #fdfbf7; font-size: 12px; white-space: nowrap; opacity: 0; transform: translate(-50%, 4px); pointer-events: none; transition: opacity 160ms ease, transform 160ms ease; }
+.bar-col:hover .chart-tooltip, .chart-tooltip.visible { opacity: 1; transform: translate(-50%, 0); }
 .user-row small { display: block; }
 .row-actions { align-items: center; }
 .modal label:nth-of-type(4)::after { content: 'Whole rupees only'; color: #7b7266; font-size: 12px; font-weight: 400; }
 .danger-link { padding-inline: 4px; }
-@media (max-width: 760px) { .content { padding: 20px 12px; } .filters { grid-template-columns: 1fr 1fr; } .filters .search { grid-column: 1/-1; } .kpis { gap: 8px; } .kpi { padding: 14px 10px; } .kpi b { font-size: 16px; } .login h1 { font-size: 32px; } }
+@media (max-width: 760px) { .content { padding: 20px 12px 96px; } .filters { grid-template-columns: 1fr 1fr; } .filters .search { grid-column: 1/-1; } .kpis { gap: 8px; } .kpi { padding: 14px 10px; } .kpi b { font-size: 16px; } .login h1 { font-size: 32px; } }
 @media (max-width: 600px) { .filters { grid-template-columns: 1fr; } .filters .search { grid-column: auto; } .ledger-head { display: none; } .ledger-row { display: grid; grid-template-columns: 1fr auto; min-width: 0; gap: 4px 12px; padding: 16px 8px; } .ledger-row span:nth-child(1) { grid-column: 1; grid-row: 1; } .ledger-row span:nth-child(2) { grid-column: 1/-1; grid-row: 2; } .ledger-row span:nth-child(3) { grid-column: 2; grid-row: 1; } .ledger-row span:nth-child(4) { grid-column: 2; grid-row: 2; } .ledger-row>b { grid-column: 1/-1; grid-row: 3; text-align: left; } .ledger-row span:nth-child(3)::before { content: attr(data-label) ' '; color: #7b7266; } .ledger-row span:nth-child(4)::before { content: attr(data-label) ' '; color: #7b7266; } .ledger-row>b::before { content: attr(data-label) ' '; color: #7b7266; } .row-actions { margin-top: 4px; padding-top: 4px; border-top: 1px solid #1f1b1614; } }
 @media (orientation: landscape) and (max-height: 520px) { .content { padding-top: 16px; } .balance { padding: 16px; } .chart-card { min-height: 220px; } }
