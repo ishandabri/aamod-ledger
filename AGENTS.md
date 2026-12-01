@@ -6,7 +6,7 @@
 - Preserve existing user work and avoid destructive operations.
 - Inspect relevant files before editing and verify changes afterward.
 - Treat `prd.md`, `steering.md`, and `ui-ux.md` as the source of truth for the agreed product direction.
-- Keep those documents current whenever an approved requirement, workflow, technical decision, or design direction changes.
+- Keep those documents current whenever an approved requirement, workflow, technical decision, or design direction changes; update the relevant one as part of the same implementation when the change affects documented behavior or UI guidance.
 
 ## Git
 
