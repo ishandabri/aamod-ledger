@@ -36,11 +36,12 @@ header { height: 60px; padding: 12px 20px; display: flex; justify-content: space
 .profile { position: relative; }
 .menu { position: absolute; right: 0; top: 40px; width: 192px; padding: 12px; border: 1px solid #1f1b1630; border-radius: 10px; background: #fdfbf7; box-shadow: 0 8px 24px #0002; display: grid; gap: 8px; z-index: 5; }
 .menu button, .notification-button { border: 0; background: none; display: flex; gap: 8px; align-items: center; text-align: left; padding: 8px; cursor: pointer; }
-.filters { display: grid; grid-template-columns: minmax(180px, 1fr) 160px 144px 144px; gap: 8px; align-items: center; }
+.filters { display: grid; grid-template-columns: minmax(180px, 1fr) 144px 160px; gap: 8px; align-items: center; }
 .filters select, .filters input { height: 44px; border: 1px solid #1f1b1630; border-radius: 8px; padding: 0 12px; background: #fdfbf7; }
 .search { height: 44px; border: 1px solid #1f1b1630; border-radius: 8px; background: #fdfbf7; display: flex; gap: 8px; align-items: center; padding: 0 12px; }
 .search input { border: 0; outline: 0; background: none; width: 100%; }
 .filter-summary { display: flex; gap: 12px; align-items: center; margin-top: 12px; font-size: 13px; }
+.filter-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .ledger { overflow: auto; }
 .ledger-head, .ledger-row { display: grid; grid-template-columns: 110px minmax(220px, 1fr) 100px 100px 110px; gap: 12px; align-items: center; min-width: 720px; }
 .ledger-head { padding: 12px; background: #efe9df; }
@@ -48,6 +49,12 @@ header { height: 60px; padding: 12px 20px; display: flex; justify-content: space
 .ledger-row span:nth-child(n+3), .ledger-row>b { text-align: right; }
 .ledger-row span:nth-child(2) { display: grid; gap: 4px; }
 .link { padding: 0; border: 0; background: none; color: #7b5b27; text-align: left; font-size: 12px; cursor: pointer; }
+.row-actions { display: flex; gap: 12px; }
+.danger-link { color: #b42318; }
+.calculated-row { background: #f1ece4; font-weight: 500; }
+.audit-panel { margin-top: 16px; }
+.timeline-row { display: grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid #1f1b1614; }
+.timeline-row:last-child { border-bottom: 0; }
 .empty-state { padding: 24px 12px; text-align: center; color: #7b7266; }
 .form { display: grid; gap: 12px; max-width: 480px; }
 .form label { display: grid; gap: 6px; }

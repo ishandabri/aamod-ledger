@@ -14,7 +14,7 @@ Open `http://localhost:6100`.
 
 The frontend host port is controlled by `WEB_PORT` and defaults to `6100`. Keep `WEB_PORT=6100` for local and Raspberry Pi deployments. Cloudflare Tunnel is a separate Raspberry Pi service and is not required in the local `.env`.
 
-The ledger always starts with a zero-value Opening balance row. It is included in running-balance calculations, has its own audit history, and can only be changed through the admin backend endpoint; normal users cannot edit it from the UI. Never commit `.env` or credentials.
+The ledger starts with one global Opening balance amount and effective date. It is included in running-balance calculations, has its own audit history, and can only be changed through the admin backend endpoint; normal users cannot edit it from the UI. The Ledger page is viewed one calendar month at a time using `?month=YYYY-MM`; calculated opening and closing rows are shown according to the month state. Normal entries cannot precede the global opening date, use future dates, or make the shared balance negative. Deleted entries are hidden from the active ledger but retained permanently in immutable history. Never commit `.env` or credentials.
 
 ## Browser and visual testing
 

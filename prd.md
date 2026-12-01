@@ -30,17 +30,21 @@ A household needs a simple, reliable way to see pooled contributions, shared exp
 
 ### Transaction Management
 
-- Create, edit, and view ledger entries for the single shared household pool.
+- Create, edit, soft-delete, and view ledger entries for the single shared household pool.
 - Support Date, Category, Description, Debit, Credit, and Running Balance.
 - Support exactly three categories: Deposit, Expense, and Withdraw.
 - A Deposit increases the shared-pool balance and appears as Credit. An Expense or Withdraw decreases it and appears as Debit.
 - Accept whole-number INR amounts only; decimal values are invalid.
 - Every household user may edit entries. An edit must retain an immutable audit record with the previous value, new value, editor, and timestamp.
-- Do not permanently delete financial history. Use reversal or archival behavior if removal is needed later.
+- Do not permanently delete financial history. Use soft deletion with an immutable audit record; deleted entries are not recoverable through the application.
 - Provide an entry-history screen that displays the complete chronological audit timeline.
 - In the ledger list, display **“Edited · View history”** beneath an entry description only when the entry has been edited.
 - The history timeline is the sole audit-trail interaction. Do not add replay icons, separate replay screens, or revision navigation controls.
 - Each timeline event must show actor, timestamp, changed fields, and before/after values. Notification delivery is not part of this timeline.
+- The Ledger page is selected by one `YYYY-MM` month field and stores the selection in the URL. Each month shows its carried-forward Opening balance; completed months show Closing balance, and the current month shows a provisional Closing balance only when it has entries. Empty current and future months omit Closing balance.
+- The global Opening balance has an effective date. Entries before it or after the current Asia/Kolkata date are invalid. Expense and Withdraw are separate categories but both reduce the shared balance; any mutation that would make the balance negative is blocked.
+- Deletes require a reason, hide the entry from the active ledger, and create an immutable deleted audit event. Deleted entries remain available in a read-only Deleted entries view.
+- Month activity history is grouped by the Asia/Kolkata timestamp of the audit event and includes creates, edits, deletes, and global opening-balance changes.
 
 ### Accounts and Categories
 
@@ -50,8 +54,8 @@ A household needs a simple, reliable way to see pooled contributions, shared exp
 ### Review and Reporting
 
 - Provide two primary pages: Dashboard and Ledger.
-- Filter ledger entries by date, category, and search text.
-- Display totals that clearly reflect active filters and date ranges.
+- Select one ledger month, category, and search text.
+- Display totals that clearly reflect active filters within the selected month.
 - Dashboard shows available balance, Deposit, Expense, and Withdrawal KPIs, recent activity, and a last-six-month visual.
 
 ### Data Integrity and Safety

@@ -13,6 +13,8 @@ Build a dependable, mobile-first shared-household expense ledger. Household memb
 - Treat privacy and credential safety as first-class requirements.
 - Design for multiple concurrent users against a single shared household ledger.
 - Preserve history: transaction edits must never erase prior financial facts.
+- Preserve deleted records: deletion hides an entry from active views but never removes its audit trail.
+- Use Asia/Kolkata as the business timezone for ledger dates, month boundaries, and audit display.
 - Keep household members informed: adding or editing an entry triggers a push notification after the change is safely recorded.
 
 ## Decision Rules

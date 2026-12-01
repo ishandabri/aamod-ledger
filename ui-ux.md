@@ -82,9 +82,11 @@ The current approved design assets are `login-concept-v3.png`, `dashboard-concep
 - Use exactly three transaction categories: Deposit, Expense, and Withdraw.
 - Treat Deposit as a credit to the shared pool. Treat Expense and Withdraw as debits from it.
 - Never rely on color alone to communicate meaning.
-- Make filters and date ranges visible when they affect totals.
+- Make the selected month and active filters visible when they affect totals.
 - Confirm destructive operations and explain their impact.
 - Let every household user edit an entry. Show edit affordances and a discoverable history action for audited changes.
+- Let every household user delete an entry after confirmation and a required reason; keep deleted entries in a read-only Deleted entries view.
+- Display calculated opening and closing rows as non-editable accounting rows, with the global opening row retaining its actual date and history action.
 - Show **“Edited · View history”** only when an entry has been edited. Unedited entries do not need an audit action in the ledger list.
 - Keep the history timeline focused on financial events. Do not display notification-delivery events within it.
 - Push notifications for new entries and edits must state the action and entry description without exposing more financial detail than necessary on a locked device.

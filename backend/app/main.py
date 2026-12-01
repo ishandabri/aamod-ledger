@@ -21,9 +21,9 @@ class User(Base):
 class SessionToken(Base):
     __tablename__='sessions'; id:Mapped[int]=mapped_column(primary_key=True); token_hash:Mapped[str]=mapped_column(String(128),unique=True,index=True); user_id:Mapped[int]=mapped_column(ForeignKey('users.id')); expires_at:Mapped[datetime]=mapped_column(DateTime(timezone=True)); revoked_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True)); user:Mapped[User]=relationship()
 class LedgerEntry(Base):
-    __tablename__='ledger_entries'; id:Mapped[int]=mapped_column(primary_key=True); effective_date:Mapped[date]=mapped_column(Date,index=True); category:Mapped[Category]=mapped_column(SAEnum(Category)); description:Mapped[str]=mapped_column(String(200)); amount:Mapped[int]=mapped_column(Integer); created_by:Mapped[int]=mapped_column(ForeignKey('users.id')); updated_by:Mapped[int]=mapped_column(ForeignKey('users.id')); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); revision:Mapped[int]=mapped_column(Integer,default=1); creator:Mapped[User]=relationship(foreign_keys=[created_by]); editor:Mapped[User]=relationship(foreign_keys=[updated_by])
+    __tablename__='ledger_entries'; id:Mapped[int]=mapped_column(primary_key=True); effective_date:Mapped[date]=mapped_column(Date,index=True); category:Mapped[Category]=mapped_column(SAEnum(Category)); description:Mapped[str]=mapped_column(String(200)); amount:Mapped[int]=mapped_column(Integer); created_by:Mapped[int]=mapped_column(ForeignKey('users.id')); updated_by:Mapped[int]=mapped_column(ForeignKey('users.id')); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); revision:Mapped[int]=mapped_column(Integer,default=1); deleted_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True)); deleted_by:Mapped[int|None]=mapped_column(ForeignKey('users.id')); deletion_reason:Mapped[str|None]=mapped_column(String(500)); creator:Mapped[User]=relationship(foreign_keys=[created_by]); editor:Mapped[User]=relationship(foreign_keys=[updated_by]); deleter:Mapped[User|None]=relationship(foreign_keys=[deleted_by])
 class OpeningBalance(Base):
-    __tablename__='opening_balances'; id:Mapped[int]=mapped_column(primary_key=True); amount:Mapped[int]=mapped_column(Integer,default=0); revision:Mapped[int]=mapped_column(Integer,default=1); updated_by:Mapped[int|None]=mapped_column(ForeignKey('users.id')); updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); editor:Mapped[User|None]=relationship()
+    __tablename__='opening_balances'; id:Mapped[int]=mapped_column(primary_key=True); amount:Mapped[int]=mapped_column(Integer,default=0); effective_date:Mapped[date|None]=mapped_column(Date); revision:Mapped[int]=mapped_column(Integer,default=1); updated_by:Mapped[int|None]=mapped_column(ForeignKey('users.id')); updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); editor:Mapped[User|None]=relationship()
 class AuditEvent(Base):
     __tablename__='ledger_audits'; __table_args__=(UniqueConstraint('entry_id','revision',name='uq_ledger_audit_revision'),); id:Mapped[int]=mapped_column(primary_key=True); entry_id:Mapped[int]=mapped_column(ForeignKey('ledger_entries.id'),index=True); actor_id:Mapped[int]=mapped_column(ForeignKey('users.id')); event_type:Mapped[str]=mapped_column(String(16)); revision:Mapped[int]=mapped_column(Integer); before:Mapped[dict|None]=mapped_column(JSON); after:Mapped[dict]=mapped_column(JSON); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); actor:Mapped[User]=relationship()
 class PushSubscription(Base):
@@ -46,8 +46,9 @@ class LoginIn(BaseModel): username:str; password:str
 class PasswordChange(BaseModel): current_password:str; new_password:str=Field(min_length=8); confirm_password:str
 class UserCreate(BaseModel): username:str=Field(min_length=3,max_length=64); temporary_password:str=Field(min_length=8); role:Role=Role.member
 class AdminPasswordReset(BaseModel): new_password:str=Field(min_length=8); confirm_password:str
-class EntryIn(BaseModel): effective_date:date; category:Category; description:str=Field(min_length=1,max_length=200); amount:int=Field(gt=0); revision:int|None=None
-class OpeningBalanceIn(BaseModel): amount:int=Field(ge=0)
+class EntryIn(BaseModel): effective_date:date; category:Category; description:str=Field(min_length=1,max_length=200); amount:int=Field(gt=0); reason:str|None=Field(default=None,max_length=500); revision:int|None=None
+class OpeningBalanceIn(BaseModel): amount:int=Field(ge=0); effective_date:date
+class DeleteIn(BaseModel): reason:str=Field(min_length=1,max_length=500); revision:int
 class PushIn(BaseModel): endpoint:str; keys:dict
 class PushConfig(BaseModel): public_key:str
 def db():
@@ -66,15 +67,49 @@ def csrf(request:Request):
 def admin(u=Depends(current_user)):
     if u.role!=Role.admin: raise HTTPException(403,'Admin access required')
     return u
+TZ=ZoneInfo('Asia/Kolkata')
 def snapshot(e): return {'effective_date':e.effective_date.isoformat(),'category':e.category.value,'description':e.description,'amount':e.amount}
-def entries(s): return list(s.scalars(select(LedgerEntry).order_by(LedgerEntry.effective_date,LedgerEntry.created_at,LedgerEntry.id)))
+def entries(s,include_deleted=False): return list(s.scalars(select(LedgerEntry).where(LedgerEntry.deleted_at.is_(None) if not include_deleted else True).order_by(LedgerEntry.effective_date,LedgerEntry.created_at,LedgerEntry.id)))
 def opening_balance(s): return s.get(OpeningBalance,1) or OpeningBalance(id=1,amount=0,revision=1)
-def enrich(rows,opening=0):
-    balance=opening; out=[{'id':0,'effective_date':date.min,'category':'opening','description':'Opening balance','amount':opening,'revision':1,'created_at':None,'updated_at':None,'debit':0,'credit':opening,'balance':opening,'edited':True}]
+def enrich(rows,opening=0,opening_date=date.min):
+    balance=opening; out=[{'id':0,'effective_date':opening_date,'category':'opening','description':'Opening balance','amount':opening,'revision':1,'created_at':None,'updated_at':None,'debit':0,'credit':opening,'balance':opening,'edited':True,'calculated':False}]
     for e in rows:
         credit=e.amount if e.category is Category.deposit else 0; debit=0 if e.category is Category.deposit else e.amount; balance+=credit-debit
-        out.append({'id':e.id,'effective_date':e.effective_date,'category':e.category,'description':e.description,'amount':e.amount,'revision':e.revision,'created_at':e.created_at,'updated_at':e.updated_at,'debit':debit,'credit':credit,'balance':balance,'edited':e.revision>1})
+        out.append({'id':e.id,'effective_date':e.effective_date,'category':e.category,'description':e.description,'amount':e.amount,'revision':e.revision,'created_at':e.created_at,'updated_at':e.updated_at,'debit':debit,'credit':credit,'balance':balance,'edited':e.revision>1,'calculated':False})
     return out
+def month_bounds(value:str):
+    try: year,month=map(int,value.split('-')); start=date(year,month,1)
+    except (ValueError,TypeError): raise HTTPException(400,'Month must use YYYY-MM')
+    end=date(year+1,1,1)-timedelta(days=1) if month==12 else date(year,month+1,1)-timedelta(days=1)
+    return start,end
+def require_opening(s):
+    ob=opening_balance(s)
+    if not ob.effective_date: raise HTTPException(409,'Global opening balance date is not configured')
+    return ob
+def validate_entry_date(s,value):
+    ob=require_opening(s); today=datetime.now(TZ).date()
+    if value<ob.effective_date: raise HTTPException(400,'Entry date cannot be before the global opening date')
+    if value>today: raise HTTPException(400,'Entry date cannot be in the future')
+def validate_non_negative(s,opening_amount=None):
+    ob=require_opening(s); balance=ob.amount if opening_amount is None else opening_amount
+    for e in entries(s):
+        balance += e.amount if e.category is Category.deposit else -e.amount
+        if balance<0: raise HTTPException(400,'This change would make the shared balance negative')
+def monthly_rows(s,month,q=None,category=None):
+    ob=require_opening(s); start,end=month_bounds(month); opening_month=date(ob.effective_date.year,ob.effective_date.month,1)
+    if start<opening_month: raise HTTPException(400,'Selected month is before the ledger opening month')
+    all_rows=enrich(entries(s),ob.amount,ob.effective_date); month_rows=[x for x in all_rows[1:] if start<=x['effective_date']<=end]
+    before=[x for x in all_rows if x['category']!='opening' and x['effective_date']<start]
+    opening_amount=ob.amount if start==opening_month else (before[-1]['balance'] if before else ob.amount)
+    opening_date=ob.effective_date if start==opening_month else start
+    opening_row={'id':0,'effective_date':opening_date,'category':'opening','description':'Opening balance','amount':opening_amount,'revision':1,'created_at':None,'updated_at':None,'debit':0,'credit':opening_amount,'balance':opening_amount,'edited':True,'calculated':start!=opening_month}
+    filtered=[x for x in month_rows if (not q or q.lower() in x['description'].lower()) and (not category or x['category']==category)]
+    today=datetime.now(TZ).date(); completed=end<today; has_entries=bool(month_rows); show_close=completed or (start<=today<=end and has_entries)
+    closing=[]
+    if show_close:
+        ending=month_rows[-1]['balance'] if month_rows else opening_amount
+        closing=[{'id':-1,'effective_date':end,'category':'closing','description':'Closing balance','amount':ending,'revision':1,'created_at':None,'updated_at':None,'debit':0,'credit':0,'balance':ending,'edited':False,'calculated':True}]
+    return {'month':month,'opening_date':ob.effective_date.isoformat(),'today':today.isoformat(),'rows':[opening_row]+filtered+closing,'has_closing':bool(closing)}
 def enqueue_notifications(s:Session,actor:User,category:Category,description:str,action:str):
     label='Withdrawal' if category is Category.withdraw else category.value.title(); payload={'title':f'{label} {action}','body':f'{actor.username} {action} {description}.' + (' View history for details.' if action=='updated' else '')}
     for recipient in s.scalars(select(User).where(User.active.is_(True),User.id!=actor.id)):
@@ -125,27 +160,51 @@ def create_user(data:UserCreate, _:object=Depends(admin),s:Session=Depends(db),_
     if s.scalar(select(User).where(User.username==data.username)): raise HTTPException(409,'Username already exists')
     u=User(username=data.username,password_hash=pwd.hash(data.temporary_password),role=data.role,force_password_change=True); s.add(u); s.commit(); s.refresh(u); return u
 @app.get('/api/ledger')
-def ledger(q:str|None=None,category:Category|None=None,from_date:date|None=None,to_date:date|None=None,_:object=Depends(current_user),s:Session=Depends(db)):
-    rows=enrich(entries(s),opening_balance(s).amount); opening=rows[0]; filtered=[e for e in rows[1:] if (not q or q.lower() in e['description'].lower()) and (not category or e['category']==category) and (not from_date or e['effective_date']>=from_date) and (not to_date or e['effective_date']<=to_date)]; return [opening]+filtered
+def ledger(month:str|None=None,q:str|None=None,category:Category|None=None,_:object=Depends(current_user),s:Session=Depends(db)):
+    if not month: month=datetime.now(TZ).strftime('%Y-%m')
+    return monthly_rows(s,month,q,category)
 @app.put('/api/ledger/opening-balance')
 def update_opening_balance(data:OpeningBalanceIn,u=Depends(admin),s:Session=Depends(db),_:None=Depends(csrf)):
-    ob=opening_balance(s); before={'amount':ob.amount}; ob.amount=data.amount; ob.revision+=1; ob.updated_by=u.id; ob.updated_at=datetime.now(timezone.utc); s.add(OpeningBalanceAudit(opening_balance_id=ob.id,actor_id=u.id,event_type='edited',revision=ob.revision,before=before,after={'amount':ob.amount})); s.commit(); return {'amount':ob.amount,'revision':ob.revision}
+    if data.effective_date>datetime.now(TZ).date(): raise HTTPException(400,'Global opening date cannot be in the future')
+    ob=s.scalar(select(OpeningBalance).where(OpeningBalance.id==1).with_for_update()) or opening_balance(s); before={'amount':ob.amount,'effective_date':ob.effective_date.isoformat() if ob.effective_date else None}; ob.amount=data.amount; ob.effective_date=data.effective_date; ob.revision+=1; ob.updated_by=u.id; ob.updated_at=datetime.now(timezone.utc); s.flush()
+    if s.scalar(select(LedgerEntry.id).where(LedgerEntry.deleted_at.is_(None),LedgerEntry.effective_date<data.effective_date)): raise HTTPException(400,'Global opening date cannot be after an existing entry')
+    validate_non_negative(s); after={'amount':ob.amount,'effective_date':ob.effective_date.isoformat()}; s.add(OpeningBalanceAudit(opening_balance_id=ob.id,actor_id=u.id,event_type='edited',revision=ob.revision,before=before,after=after)); s.commit(); return {'amount':ob.amount,'effective_date':ob.effective_date,'revision':ob.revision}
 @app.get('/api/ledger/opening-balance/history')
 def opening_balance_history(_:object=Depends(current_user),s:Session=Depends(db)):
     rows=s.scalars(select(OpeningBalanceAudit).where(OpeningBalanceAudit.opening_balance_id==1).order_by(OpeningBalanceAudit.revision.desc())).all(); return [{'revision':x.revision,'event_type':x.event_type,'actor':x.actor.username if x.actor else 'System','created_at':x.created_at,'before':x.before,'after':x.after} for x in rows]
 @app.post('/api/ledger')
 def add_entry(data:EntryIn,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
-    e=LedgerEntry(**data.model_dump(exclude={'revision'}),created_by=u.id,updated_by=u.id); s.add(e); s.flush(); s.add(AuditEvent(entry_id=e.id,actor_id=u.id,event_type='created',revision=1,before=None,after=snapshot(e))); enqueue_notifications(s,u,e.category,e.description,'added'); s.commit(); s.refresh(e); return enrich([e],opening_balance(s).amount)[1]
+    s.scalar(select(OpeningBalance).where(OpeningBalance.id==1).with_for_update()); validate_entry_date(s,data.effective_date); e=LedgerEntry(**data.model_dump(exclude={'revision','reason'}),created_by=u.id,updated_by=u.id); s.add(e); s.flush(); validate_non_negative(s); s.add(AuditEvent(entry_id=e.id,actor_id=u.id,event_type='created',revision=1,before=None,after=snapshot(e))); enqueue_notifications(s,u,e.category,e.description,'added'); s.commit(); s.refresh(e); return monthly_rows(s,e.effective_date.strftime('%Y-%m'))['rows'][1]
 @app.put('/api/ledger/{entry_id}')
 def edit_entry(entry_id:int,data:EntryIn,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
-    e=s.scalar(select(LedgerEntry).where(LedgerEntry.id==entry_id).with_for_update())
+    s.scalar(select(OpeningBalance).where(OpeningBalance.id==1).with_for_update()); e=s.scalar(select(LedgerEntry).where(LedgerEntry.id==entry_id,LedgerEntry.deleted_at.is_(None)).with_for_update())
     if not e: raise HTTPException(404,'Entry not found')
     if data.revision is None: raise HTTPException(400,'Revision is required')
     if data.revision != e.revision: raise HTTPException(409,'Entry changed since it was loaded; refresh and try again')
-    before=snapshot(e); e.effective_date=data.effective_date; e.category=data.category; e.description=data.description; e.amount=data.amount; e.updated_by=u.id; e.updated_at=datetime.now(timezone.utc); e.revision+=1; s.add(AuditEvent(entry_id=e.id,actor_id=u.id,event_type='edited',revision=e.revision,before=before,after=snapshot(e))); enqueue_notifications(s,u,e.category,e.description,'updated'); s.commit(); s.refresh(e); return enrich([e],opening_balance(s).amount)[1]
+    validate_entry_date(s,data.effective_date); before=snapshot(e); e.effective_date=data.effective_date; e.category=data.category; e.description=data.description; e.amount=data.amount; e.updated_by=u.id; e.updated_at=datetime.now(timezone.utc); e.revision+=1; s.flush(); validate_non_negative(s); after=snapshot(e); after.update({'reason':data.reason} if data.reason else {}); s.add(AuditEvent(entry_id=e.id,actor_id=u.id,event_type='edited',revision=e.revision,before=before,after=after)); enqueue_notifications(s,u,e.category,e.description,'updated'); s.commit(); s.refresh(e); return monthly_rows(s,e.effective_date.strftime('%Y-%m'))['rows'][1]
+@app.delete('/api/ledger/{entry_id}')
+def delete_entry(entry_id:int,data:DeleteIn,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
+    s.scalar(select(OpeningBalance).where(OpeningBalance.id==1).with_for_update()); e=s.scalar(select(LedgerEntry).where(LedgerEntry.id==entry_id,LedgerEntry.deleted_at.is_(None)).with_for_update())
+    if not e: raise HTTPException(404,'Entry not found')
+    if data.revision!=e.revision: raise HTTPException(409,'Entry changed since it was loaded; refresh and try again')
+    before=snapshot(e); e.deleted_at=datetime.now(timezone.utc); e.deleted_by=u.id; e.deletion_reason=data.reason; e.updated_by=u.id; e.updated_at=datetime.now(timezone.utc); e.revision+=1; s.flush(); validate_non_negative(s); after={**before,'deletion_reason':data.reason}; s.add(AuditEvent(entry_id=e.id,actor_id=u.id,event_type='deleted',revision=e.revision,before=before,after=after)); s.commit(); return {'ok':True}
 @app.get('/api/ledger/{entry_id}/history')
 def history(entry_id:int,_:object=Depends(current_user),s:Session=Depends(db)):
     rows=s.scalars(select(AuditEvent).where(AuditEvent.entry_id==entry_id).order_by(AuditEvent.revision.desc())).all(); return [{'revision':x.revision,'event_type':x.event_type,'actor':x.actor.username,'created_at':x.created_at,'before':x.before,'after':x.after} for x in rows]
+@app.get('/api/ledger/deleted')
+def deleted_entries(_:object=Depends(current_user),s:Session=Depends(db)):
+    return [{'id':e.id,'effective_date':e.effective_date,'category':e.category,'description':e.description,'amount':e.amount,'revision':e.revision,'deleted_at':e.deleted_at,'deletion_reason':e.deletion_reason} for e in entries(s,True) if e.deleted_at]
+@app.get('/api/ledger/activity')
+def ledger_activity(month:str|None=None,_:object=Depends(current_user),s:Session=Depends(db)):
+    if not month: month=datetime.now(TZ).strftime('%Y-%m')
+    start,end=month_bounds(month); events=[]
+    for x in s.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc())).all():
+        when=x.created_at.astimezone(TZ) if x.created_at.tzinfo else x.created_at.replace(tzinfo=timezone.utc).astimezone(TZ)
+        if start<=when.date()<=end: events.append({'event_type':x.event_type,'entry_id':x.entry_id,'actor':x.actor.username,'created_at':x.created_at,'before':x.before,'after':x.after})
+    for x in s.scalars(select(OpeningBalanceAudit).order_by(OpeningBalanceAudit.created_at.desc())).all():
+        when=x.created_at.astimezone(TZ) if x.created_at.tzinfo else x.created_at.replace(tzinfo=timezone.utc).astimezone(TZ)
+        if start<=when.date()<=end: events.append({'event_type':f'opening_{x.event_type}','entry_id':0,'actor':x.actor.username if x.actor else 'System','created_at':x.created_at,'before':x.before,'after':x.after})
+    return events
 @app.get('/api/dashboard')
 def dashboard(_:object=Depends(current_user),s:Session=Depends(db)):
     rows=enrich(entries(s),opening_balance(s).amount); now=datetime.now(ZoneInfo('Asia/Kolkata')).date(); months=[]
