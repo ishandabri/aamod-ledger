@@ -78,6 +78,8 @@ make remote-status
 make rollback RELEASE_TAG=v0.0.9
 ```
 
+Release tags are managed from `main` and must be annotated SemVer tags (`vMAJOR.MINOR.PATCH`). The current first release is `v0.1.0`; keep the working tree clean, push `main`, create the annotated tag, and push the tag before running the Raspberry Pi preflight or deployment.
+
 Override `RASPI_HOST`, `RASPI_REPO_PATH`, `ENV_FILE`, or `COMPOSE_FILE` when needed. Database backups are manual:
 
 Cloudflare Tunnel is managed separately on the Raspberry Pi from `/home/ishan/projects/cloudflared`; Aamod Ledger does not require a Cloudflare token in its own `.env`.
