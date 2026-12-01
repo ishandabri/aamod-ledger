@@ -1,4 +1,4 @@
-import os,time
+import json,os,time
 from datetime import datetime,timezone
 from pywebpush import webpush, WebPushException
 from sqlalchemy import select
@@ -9,7 +9,7 @@ def run_once():
         for row in rows:
             row.attempts+=1; subs=s.scalars(select(PushSubscription).where(PushSubscription.user_id==row.recipient_id,PushSubscription.active.is_(True))).all()
             try:
-                for sub in subs: webpush(subscription_info=sub.subscription,data=str(row.payload),vapid_private_key=os.environ['VAPID_PRIVATE_KEY'],vapid_claims={'sub':os.environ['VAPID_SUBJECT']})
+                for sub in subs: webpush(subscription_info=sub.subscription,data=json.dumps(row.payload),vapid_private_key=os.environ['VAPID_PRIVATE_KEY'],vapid_claims={'sub':os.environ['VAPID_SUBJECT']})
                 row.delivered_at=datetime.now(timezone.utc)
             except WebPushException as exc:
                 if getattr(exc,'response',None) is not None and exc.response.status_code in (404,410):
