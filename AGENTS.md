@@ -13,6 +13,7 @@
 - Work on the `main` branch unless instructed otherwise.
 - Use clear, focused commits when commits are requested.
 - Do not commit secrets, credentials, generated files, or local environment data.
+- Release tags are managed by Codex. Before deployment, Codex creates and pushes the annotated SemVer tag from the clean, pushed `main` commit; do not deploy untagged commits.
 
 ## Ledger Safety
 
