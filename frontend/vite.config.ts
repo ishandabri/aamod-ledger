@@ -18,7 +18,7 @@ export default defineConfig({
         display: "standalone",
         theme_color: "#1f1b16",
         background_color: "#f7f4ee",
-        icons: [],
+        icons: [{ src: "/aamod-mark.png", sizes: "1024x1024", type: "image/png", purpose: "any" }],
       },
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg}"],

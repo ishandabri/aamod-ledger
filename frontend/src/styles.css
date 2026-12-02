@@ -11,6 +11,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .app { min-height: 100dvh; }
 header { height: 60px; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; background: #fdfbf7; border-bottom: 1px solid #1f1b1614; z-index: 2; }
 .brand, .profile { display: flex; gap: 8px; align-items: center; }
+.brand::before { content: ""; width: 22px; height: 22px; flex: 0 0 22px; border-radius: 4px; background: url('/aamod-mark.png') center / cover no-repeat; }
 .notification-status { color: #5e554a; font-size: 12px; white-space: nowrap; }
 .brand { font-weight: 600; }
 .content { width: 100%; max-width: 1100px; margin: 0 auto; padding: 24px 16px 96px; }
@@ -83,7 +84,11 @@ header { height: 60px; padding: 12px 20px; display: flex; justify-content: space
 .success { color: #276749; display: inline-flex; align-items: center; gap: 4px; }
 .password-note { color: #5e554a; margin: 8px 0 0; }
 .login { width: 100%; min-height: 100dvh; display: grid; place-content: center; justify-items: center; padding: 24px; }
+.session-loading { width: 100%; min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 12px; color: #5e554a; }
+.session-loading p { margin: 0; }
 .brand-mark { position: relative; display: grid; place-items: center; }
+.brand-mark::before { content: ""; width: 48px; height: 48px; border-radius: 8px; background: url('/aamod-mark.png') center / cover no-repeat; }
+.brand > svg, .brand-mark > svg, .bookmark-mark { display: none; }
 .bookmark-mark { position: absolute; width: 10px; height: 14px; right: -2px; bottom: -2px; background: #b88b4a; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%); }
 .login h1 { font-size: 40px; font-weight: 500; line-height: 1.15; margin: 12px 0 4px; }
 .login>p { color: #5e554a; margin: 0 0 24px; }
@@ -97,9 +102,9 @@ nav button { border: 0; background: none; color: #7b7266; display: grid; place-i
 nav button.active { color: #1f1b16; font-weight: 600; }
 .muted { color: #7b7266; }
 .chart-card { min-height: 240px; }
-.bars { display: flex; gap: 16px; height: 160px; margin-top: 16px; }
-.chart-axis { width: 70px; display: flex; flex-direction: column; justify-content: space-between; color: #7b7266; font-size: 11px; text-align: right; padding-bottom: 20px; }
-.bar-grid { flex: 1; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; border-bottom: 1px solid #1f1b1630; align-items: end; }
+.bars { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; height: 160px; margin-top: 16px; }
+.chart-axis { display: flex; flex-direction: column; justify-content: space-between; color: #7b7266; font-size: 11px; text-align: right; padding-bottom: 20px; }
+.bar-grid { grid-column: 2; min-width: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; border-bottom: 1px solid #1f1b1614; align-items: end; }
 .bar-col { height: 100%; position: relative; display: grid; grid-template-rows: 1fr auto; gap: 8px; align-items: end; text-align: center; cursor: pointer; }
 .bar-track { height: 100%; display: flex; align-items: end; justify-content: center; }
 .bar { width: min(32px, 70%); min-height: 0; border-radius: 6px 6px 0 0; background: #b88b4a; }
