@@ -19,4 +19,5 @@ test('mobile ledger filters place month and category above search', async ({ pag
   expect(monthBox.x + monthBox.width).toBeLessThanOrEqual(390)
   expect(categoryBox.x + categoryBox.width).toBeLessThanOrEqual(390)
   expect(searchBox.x + searchBox.width).toBeLessThanOrEqual(390)
+  await expect(page.getByLabel('Month')).toHaveCSS('padding', '0px')
 })
