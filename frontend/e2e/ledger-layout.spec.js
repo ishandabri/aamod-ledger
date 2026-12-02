@@ -14,6 +14,6 @@ test('mobile ledger filters place month and category above search', async ({ pag
   const category = page.getByLabel('Category').boundingBox()
   const search = page.getByLabel('Search entries').boundingBox()
   const [monthBox, categoryBox, searchBox] = await Promise.all([month, category, search])
-  expect(Math.abs(monthBox.y - categoryBox.y)).toBeLessThan(1)
-  expect(searchBox.y).toBeGreaterThan(monthBox.y)
+  expect(categoryBox.y).toBeGreaterThan(monthBox.y)
+  expect(searchBox.y).toBeGreaterThan(categoryBox.y)
 })
