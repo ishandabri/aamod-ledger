@@ -38,6 +38,6 @@ services:
     build: ./frontend
     depends_on:
       api: {condition: service_healthy}
-    ports: ['${WEB_PORT:-8080}:80']
+    ports: ['127.0.0.1:${WEB_PORT:-6100}:80']
 volumes:
   aamod_pg:
