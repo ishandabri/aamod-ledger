@@ -54,14 +54,14 @@ class NotificationTests(unittest.TestCase):
             s.add(User(id=user_id, username=f'user{user_id}', password_hash='hash', role=Role.member, active=active))
             s.commit()
 
-    def test_creator_receives_their_own_notification(self):
+    def test_creator_does_not_receive_their_own_notification(self):
         self.add_user(1)
         self.add_user(2)
         with self.sessions() as s:
             enqueue_notifications(s, s.get(User, 1), Category.expense, 'Lunch', 'added')
             s.commit()
             recipients = set(s.scalars(select(NotificationOutbox.recipient_id)).all())
-        self.assertEqual(recipients, {1, 2})
+        self.assertEqual(recipients, {2})
 
     def test_expired_device_does_not_disable_healthy_device(self):
         self.add_user(1)

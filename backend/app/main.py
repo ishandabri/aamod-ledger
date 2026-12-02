@@ -139,7 +139,7 @@ def deactivate_user_push(s:Session,user_id:int):
     for sub in s.scalars(select(PushSubscription).where(PushSubscription.user_id==user_id,PushSubscription.active.is_(True))).all(): mark_subscription_inactive(s,sub,when)
 def enqueue_notifications(s:Session,actor:User,category:Category,description:str,action:str):
     label='Withdrawal' if category is Category.withdraw else category.value.title(); payload={'title':f'{label} {action}','body':f'{actor.username} {action} {description}.' + (' View history for details.' if action=='updated' else '')}
-    for recipient in s.scalars(select(User).where(User.active.is_(True))):
+    for recipient in s.scalars(select(User).where(User.active.is_(True),User.id!=actor.id)):
         s.add(NotificationOutbox(recipient_id=recipient.id,event_type=action,payload=payload))
 @app.get('/api/health')
 def health(): return {'ok':True}
