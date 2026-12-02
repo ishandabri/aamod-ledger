@@ -183,7 +183,7 @@ def reset_password(user_id:int, data:AdminPasswordReset, _:object=Depends(admin)
 def toggle_active(user_id:int, _:object=Depends(admin), s:Session=Depends(db), __:None=Depends(csrf)):
     u=s.get(User,user_id)
     if not u: raise HTTPException(404,'User not found')
-    if u.role is Role.admin and u.active and len(s.scalars(select(User).where(User.role==Role.admin,User.active.is_(True))).all())<=1: raise HTTPException(400,'Cannot deactivate the last active admin')
+    if u.role is Role.admin and u.active: raise HTTPException(400,'Cannot deactivate an admin account')
     u.active=not u.active
     if not u.active: deactivate_user_push(s,u.id)
     s.commit(); s.refresh(u); return u

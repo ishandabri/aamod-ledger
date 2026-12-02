@@ -13,6 +13,7 @@
 ## Account Access
 
 - Keep authenticated users signed in between browser and PWA launches until their session expires or they explicitly sign out.
+- Do not show a Deactivate action for administrator accounts; only member accounts can be deactivated.
 - The profile/avatar menu contains exactly **Change password** and **Sign out**; do not add either item to bottom navigation.
 - Use `screens/change-password-concept-v1.png` as the approved Change password screen. It requires Current password, New password, and Confirm new password, with visibility toggles, clear success and validation feedback, and the message that other active sessions will be signed out.
 - On desktop, the Login card may expand to `560px` for comfortable form spacing; on mobile it remains within the page margins.

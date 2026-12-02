@@ -73,6 +73,7 @@ A household needs a simple, reliable way to see pooled contributions, shared exp
 
 - Require sign-in before access over the internet.
 - Administrators create all user accounts; there is no public registration flow.
+- Administrator accounts cannot be deactivated; only member accounts can be toggled inactive.
 - Keep users signed in across browser and PWA restarts with a persistent, secure session. Sessions must be revocable and expire after an appropriate period of inactivity.
 - Let every signed-in user change their own password after confirming their current password. Require the new password to meet the application's password policy and invalidate other active sessions after a successful change.
 - Expose **Change password** and **Sign out** from the profile/avatar menu only; the primary bottom navigation remains Dashboard and Ledger.
