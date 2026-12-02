@@ -80,6 +80,9 @@ header { height: 60px; padding: 12px 20px; display: flex; justify-content: space
 .form-actions { display: grid; grid-template-columns: 1fr; gap: 8px; align-items: center; }
 .heading > div > p.muted { display: none; }
 .timeline { display: grid; gap: 8px; }
+.history-modal-heading { margin-bottom: 16px; }
+.history-modal-heading > .page-heading-left { gap: 12px; }
+.entry-summary > div { display: grid; gap: 4px; }
 .entry-summary { display: flex; justify-content: space-between; }
 .success { color: #276749; display: inline-flex; align-items: center; gap: 4px; }
 .password-note { color: #5e554a; margin: 8px 0 0; }
