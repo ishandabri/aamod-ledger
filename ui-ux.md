@@ -102,4 +102,5 @@ The current approved design assets are `login-concept-v3.png`, `dashboard-concep
 - Push notifications for new entries and edits must state the action and entry description without exposing more financial detail than necessary on a locked device.
 - Do not repeat the app name in notification copy.
 - Use titles in the form **“Expense added”**, **“Deposit updated”**, or **“Withdrawal added”**. Use the actor and description in the body; edits append **“View history for details.”**
+- The notification control reflects whether this browser device is enabled and lets the user disable it.
 

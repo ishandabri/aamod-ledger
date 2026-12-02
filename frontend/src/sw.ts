@@ -77,7 +77,7 @@ sw.addEventListener("push", (event: any) => {
     data = {};
   }
   event.waitUntil(
-    sw.registration.showNotification(data.title ?? "Aamod Ledger", {
+    sw.registration.showNotification(data.title ?? "Ledger update", {
       body: data.body ?? "You have a ledger update.",
       data: { url: data.url ?? "/ledger" },
     }),

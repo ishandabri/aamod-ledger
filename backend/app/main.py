@@ -1,12 +1,13 @@
 from datetime import date, datetime, timedelta, timezone
 from enum import Enum
 import hashlib, os, secrets
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from passlib.context import CryptContext
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import Boolean, Date, DateTime, Enum as SAEnum, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, create_engine, select
+from sqlalchemy import Boolean, Date, DateTime, Enum as SAEnum, ForeignKey, Integer, JSON, String, Text, UniqueConstraint, create_engine, func, select, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 DATABASE_URL=os.environ.get('DATABASE_URL','sqlite:///./aamod.db')
@@ -30,6 +31,8 @@ class PushSubscription(Base):
     __tablename__='push_subscriptions'; id:Mapped[int]=mapped_column(primary_key=True); user_id:Mapped[int]=mapped_column(ForeignKey('users.id'),index=True); endpoint:Mapped[str]=mapped_column(Text,unique=True); subscription:Mapped[dict]=mapped_column(JSON); active:Mapped[bool]=mapped_column(Boolean,default=True)
 class NotificationOutbox(Base):
     __tablename__='notification_outbox'; id:Mapped[int]=mapped_column(primary_key=True); recipient_id:Mapped[int]=mapped_column(ForeignKey('users.id'),index=True); event_type:Mapped[str]=mapped_column(String(16)); payload:Mapped[dict]=mapped_column(JSON); attempts:Mapped[int]=mapped_column(Integer,default=0); delivered_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True)); failed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True)); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc))
+class NotificationDelivery(Base):
+    __tablename__='notification_deliveries'; __table_args__=(UniqueConstraint('outbox_id','subscription_id',name='uq_notification_delivery'),); id:Mapped[int]=mapped_column(primary_key=True); outbox_id:Mapped[int]=mapped_column(ForeignKey('notification_outbox.id'),index=True); subscription_id:Mapped[int]=mapped_column(ForeignKey('push_subscriptions.id'),index=True); attempts:Mapped[int]=mapped_column(Integer,default=0); delivered_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True)); failed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True))
 class OpeningBalanceAudit(Base):
     __tablename__='opening_balance_audits'; id:Mapped[int]=mapped_column(primary_key=True); opening_balance_id:Mapped[int]=mapped_column(ForeignKey('opening_balances.id'),index=True); actor_id:Mapped[int|None]=mapped_column(ForeignKey('users.id')); event_type:Mapped[str]=mapped_column(String(16)); revision:Mapped[int]=mapped_column(Integer); before:Mapped[dict|None]=mapped_column(JSON); after:Mapped[dict]=mapped_column(JSON); created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=lambda:datetime.now(timezone.utc)); actor:Mapped[User|None]=relationship()
 app=FastAPI(title='Aamod Ledger API'); app.add_middleware(CORSMiddleware,allow_origins=['http://localhost:5173','http://localhost:8080'],allow_credentials=True,allow_methods=['*'],allow_headers=['*'])
@@ -50,6 +53,7 @@ class EntryIn(BaseModel): effective_date:date; category:Category; description:st
 class OpeningBalanceIn(BaseModel): amount:int=Field(ge=0); effective_date:date
 class DeleteIn(BaseModel): reason:str=Field(min_length=1,max_length=500); revision:int
 class PushIn(BaseModel): endpoint:str; keys:dict
+class PushEndpointIn(BaseModel): endpoint:str
 class PushConfig(BaseModel): public_key:str
 def db():
     with SessionLocal() as s: yield s
@@ -119,9 +123,23 @@ def monthly_rows(s,month,q=None,category=None):
         ending=month_rows[-1]['balance'] if month_rows else opening_amount
         closing=[{'id':-1,'effective_date':end,'category':'closing','description':'Closing balance','amount':ending,'revision':1,'created_at':None,'updated_at':None,'debit':0,'credit':0,'balance':ending,'edited':False,'calculated':True}]
     return {'month':month,'opening_date':ob.effective_date.isoformat(),'today':today.isoformat(),'configured':True,'rows':[opening_row]+filtered+closing,'has_closing':bool(closing)}
+PUSH_MAX_SUBSCRIPTIONS=10
+PUSH_ALLOWED_HOSTS='fcm.googleapis.com,push.services.mozilla.com,notify.windows.com,push.apple.com'
+def validate_push_subscription(data:PushIn):
+    try: parsed=urlsplit(data.endpoint); port=parsed.port
+    except ValueError: raise HTTPException(422,'Invalid push endpoint')
+    host=(parsed.hostname or '').lower().rstrip('.')
+    allowed={x.strip().lower().rstrip('.') for x in os.environ.get('PUSH_ALLOWED_HOSTS',PUSH_ALLOWED_HOSTS).split(',') if x.strip()}
+    if parsed.scheme!='https' or not host or not parsed.path or parsed.username or parsed.password or port not in (None,443) or not any(host==item or host.endswith('.'+item) for item in allowed): raise HTTPException(422,'Unsupported push endpoint')
+    if not isinstance(data.keys,dict) or not all(isinstance(data.keys.get(key),str) and data.keys[key] for key in ('p256dh','auth')): raise HTTPException(422,'Invalid push keys')
+def mark_subscription_inactive(s:Session,sub:PushSubscription,when:datetime):
+    sub.active=False; s.execute(update(NotificationDelivery).where(NotificationDelivery.subscription_id==sub.id,NotificationDelivery.delivered_at.is_(None),NotificationDelivery.failed_at.is_(None)).values(failed_at=when))
+def deactivate_user_push(s:Session,user_id:int):
+    when=datetime.now(timezone.utc)
+    for sub in s.scalars(select(PushSubscription).where(PushSubscription.user_id==user_id,PushSubscription.active.is_(True))).all(): mark_subscription_inactive(s,sub,when)
 def enqueue_notifications(s:Session,actor:User,category:Category,description:str,action:str):
     label='Withdrawal' if category is Category.withdraw else category.value.title(); payload={'title':f'{label} {action}','body':f'{actor.username} {action} {description}.' + (' View history for details.' if action=='updated' else '')}
-    for recipient in s.scalars(select(User).where(User.active.is_(True),User.id!=actor.id)):
+    for recipient in s.scalars(select(User).where(User.active.is_(True))):
         s.add(NotificationOutbox(recipient_id=recipient.id,event_type=action,payload=payload))
 @app.get('/api/health')
 def health(): return {'ok':True}
@@ -143,7 +161,7 @@ def me(u=Depends(current_user)): return u
 def change_password(data:PasswordChange,request:Request,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
     if not pwd.verify(data.current_password,u.password_hash): raise HTTPException(400,'Current password is incorrect')
     if data.new_password!=data.confirm_password: raise HTTPException(400,'Passwords do not match')
-    u.password_hash=pwd.hash(data.new_password); u.force_password_change=False
+    u.password_hash=pwd.hash(data.new_password); u.force_password_change=False; deactivate_user_push(s,u.id)
     current_hash=hashlib.sha256(request.cookies.get(SESSION_COOKIE,'').encode()).hexdigest()
     for t in s.scalars(select(SessionToken).where(SessionToken.user_id==u.id,SessionToken.token_hash!=current_hash)): t.revoked_at=datetime.now(timezone.utc)
     s.commit(); return {'ok':True}
@@ -152,18 +170,23 @@ def users(_:object=Depends(admin),s:Session=Depends(db)): return list(s.scalars(
 @app.get('/api/push/config',response_model=PushConfig)
 def push_config(_:object=Depends(current_user)):
     return {'public_key':os.environ.get('VAPID_PUBLIC_KEY','')}
+@app.get('/api/push/status')
+def push_status(endpoint:str,u=Depends(current_user),s:Session=Depends(db)):
+    return {'enabled':bool(s.scalar(select(PushSubscription.id).where(PushSubscription.user_id==u.id,PushSubscription.endpoint==endpoint,PushSubscription.active.is_(True))))}
 @app.post('/api/users/{user_id}/reset-password',response_model=UserOut)
 def reset_password(user_id:int, data:AdminPasswordReset, _:object=Depends(admin), s:Session=Depends(db), __:None=Depends(csrf)):
     u=s.get(User,user_id)
     if not u: raise HTTPException(404,'User not found')
     if data.new_password!=data.confirm_password: raise HTTPException(400,'Passwords do not match')
-    u.password_hash=pwd.hash(data.new_password); u.force_password_change=True; s.commit(); s.refresh(u); return u
+    u.password_hash=pwd.hash(data.new_password); u.force_password_change=True; deactivate_user_push(s,u.id); s.commit(); s.refresh(u); return u
 @app.post('/api/users/{user_id}/toggle-active',response_model=UserOut)
 def toggle_active(user_id:int, _:object=Depends(admin), s:Session=Depends(db), __:None=Depends(csrf)):
     u=s.get(User,user_id)
     if not u: raise HTTPException(404,'User not found')
     if u.role is Role.admin and u.active and len(s.scalars(select(User).where(User.role==Role.admin,User.active.is_(True))).all())<=1: raise HTTPException(400,'Cannot deactivate the last active admin')
-    u.active=not u.active; s.commit(); s.refresh(u); return u
+    u.active=not u.active
+    if not u.active: deactivate_user_push(s,u.id)
+    s.commit(); s.refresh(u); return u
 @app.post('/api/users',response_model=UserOut)
 def create_user(data:UserCreate, _:object=Depends(admin),s:Session=Depends(db),__:None=Depends(csrf)):
     if s.scalar(select(User).where(User.username==data.username)): raise HTTPException(409,'Username already exists')
@@ -224,7 +247,24 @@ def dashboard(_:object=Depends(current_user),s:Session=Depends(db)):
     return {'balance':rows[-1]['balance'] if rows else 0,'deposits':sum(x['credit'] for x in rows if x['category'] is Category.deposit),'expenses':sum(x['debit'] for x in rows if x['category'] is Category.expense),'withdrawals':sum(x['debit'] for x in rows if x['category'] is Category.withdraw),'months':months,'recent':rows[-3:][::-1]}
 @app.post('/api/push/subscribe')
 def subscribe(data:PushIn,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
-    existing=s.scalar(select(PushSubscription).where(PushSubscription.endpoint==data.endpoint)); existing.user_id=u.id if existing else None
-    if existing: existing.subscription={'endpoint':data.endpoint,'keys':data.keys}; existing.active=True
-    else: s.add(PushSubscription(user_id=u.id,endpoint=data.endpoint,subscription={'endpoint':data.endpoint,'keys':data.keys}))
+    validate_push_subscription(data)
+    locked_user=s.scalar(select(User).where(User.id==u.id).with_for_update())
+    if not locked_user or not locked_user.active: raise HTTPException(403,'Account disabled')
+    if locked_user.force_password_change: raise HTTPException(403,'Password change required')
+    existing=s.scalar(select(PushSubscription).where(PushSubscription.endpoint==data.endpoint))
+    if existing and existing.user_id!=u.id: raise HTTPException(409,'Push endpoint belongs to another user')
+    if existing:
+        if not existing.active:
+            active_count=s.scalar(select(func.count()).select_from(PushSubscription).where(PushSubscription.user_id==u.id,PushSubscription.active.is_(True))) or 0
+            if active_count>=PUSH_MAX_SUBSCRIPTIONS: raise HTTPException(409,'Too many active push subscriptions')
+        existing.subscription={'endpoint':data.endpoint,'keys':data.keys}; existing.active=True
+    else:
+        active_count=s.scalar(select(func.count()).select_from(PushSubscription).where(PushSubscription.user_id==u.id,PushSubscription.active.is_(True))) or 0
+        if active_count>=PUSH_MAX_SUBSCRIPTIONS: raise HTTPException(409,'Too many active push subscriptions')
+        s.add(PushSubscription(user_id=u.id,endpoint=data.endpoint,subscription={'endpoint':data.endpoint,'keys':data.keys}))
     s.commit(); return {'ok':True}
+@app.delete('/api/push/subscribe')
+def unsubscribe(data:PushEndpointIn,u=Depends(current_user),s:Session=Depends(db),_:None=Depends(csrf)):
+    sub=s.scalar(select(PushSubscription).where(PushSubscription.user_id==u.id,PushSubscription.endpoint==data.endpoint,PushSubscription.active.is_(True)))
+    if sub: mark_subscription_inactive(s,sub,datetime.now(timezone.utc)); s.commit()
+    return {'ok':True}

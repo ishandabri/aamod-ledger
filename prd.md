@@ -87,6 +87,7 @@ A household needs a simple, reliable way to see pooled contributions, shared exp
 - Notification copy must not repeat the product name (for example, “Aamod Ledger”); the operating system supplies the app context.
 - Use this standard copy template: title `{Category label} {added|updated}`; body `{Actor} {added|updated} {Description}.` For edits, append `View history for details.`
 - Use the user-facing category labels **Expense**, **Deposit**, and **Withdrawal** in notification copy.
+- Let users enable or disable push notifications for each browser device. Password changes, password resets, and account deactivation revoke that account's push subscriptions.
 
 ### Technical Delivery
 
