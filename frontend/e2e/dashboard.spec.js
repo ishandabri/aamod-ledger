@@ -14,3 +14,11 @@ test('dashboard chart shows exact month values on hover and tap', async ({ page 
   await expect(tooltip).toHaveClass(/visible/)
   await expect(tooltip).toHaveText('Jul · ₹ 7,800')
 })
+
+test('dashboard chart keeps a zero scale when there is no expense data', async ({ page }) => {
+  await page.route('**/api/auth/me', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, username: 'ishan', role: 'admin', active: true, force_password_change: false }) }))
+  await page.route('**/api/dashboard', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ balance: 0, deposits: 0, expenses: 0, withdrawals: 0, months: [{ label: 'Jul', total: 0 }, { label: 'Aug', total: 0 }, { label: 'Sep', total: 0 }, { label: 'Oct', total: 0 }, { label: 'Nov', total: 0 }, { label: 'Dec', total: 0 }], recent: [] }) }))
+
+  await page.goto('/')
+  await expect(page.locator('.chart-axis span')).toHaveText(['₹ 0', '₹ 0', '₹ 0'])
+})
