@@ -103,4 +103,6 @@ The current approved design assets are `login-concept-v3.png`, `dashboard-concep
 - Do not repeat the app name in notification copy.
 - Use titles in the form **“Expense added”**, **“Deposit updated”**, or **“Withdrawal added”**. Use the actor and description in the body; edits append **“View history for details.”**
 - The notification control reflects whether this browser device is enabled and lets the user disable it.
+- Do not add an in-app notification inbox or unread notification center. Dashboard Recent activity remains the activity surface.
+- Use small ephemeral toasts for immediate save, error, and recovery feedback; do not persist toast messages.
 

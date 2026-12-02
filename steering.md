@@ -16,6 +16,7 @@ Build a dependable, mobile-first shared-household expense ledger. Household memb
 - Preserve deleted records: deletion hides an entry from active views but never removes its audit trail.
 - Use Asia/Kolkata as the business timezone for ledger dates, month boundaries, and audit display.
 - Keep household members informed: adding or editing an entry triggers a push notification after the change is safely recorded.
+- Keep the interface small: use Dashboard Recent activity for activity history and ephemeral toasts for immediate feedback; do not add a second in-app notification feed.
 
 ## Decision Rules
 
