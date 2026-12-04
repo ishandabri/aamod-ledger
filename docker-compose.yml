@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: aamod
       POSTGRES_USER: aamod
@@ -10,6 +11,7 @@ services:
     healthcheck: {test: [CMD-SHELL, 'pg_isready -U aamod -d aamod'], interval: 5s, timeout: 5s, retries: 10}
   api:
     build: ./backend
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://aamod:${POSTGRES_PASSWORD}@postgres:5432/aamod
       ADMIN_USERNAME: ${ADMIN_USERNAME:-ishan}
@@ -26,6 +28,7 @@ services:
       retries: 10
   worker:
     build: ./backend
+    restart: unless-stopped
     command: python worker.py
     environment:
       DATABASE_URL: postgresql+psycopg://aamod:${POSTGRES_PASSWORD}@postgres:5432/aamod
@@ -36,6 +39,7 @@ services:
       api: {condition: service_healthy}
   frontend:
     build: ./frontend
+    restart: unless-stopped
     depends_on:
       api: {condition: service_healthy}
     ports: ['127.0.0.1:${WEB_PORT:-6100}:80']

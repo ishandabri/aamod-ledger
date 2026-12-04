@@ -78,6 +78,22 @@ make remote-status
 make rollback RELEASE_TAG=v0.0.9
 ```
 
+Docker is configured to restart all Ledger services after a Raspberry Pi reboot
+or a container failure. A deliberate `docker compose down` still keeps the
+stack stopped until it is started again.
+
+If the containers were removed or the stack needs manual recovery, first check
+that the Pi checkout is the intended release, then start that release:
+
+```bash
+ssh raspi 'cd /home/ishan/projects/aamod-ledger && git describe --tags --always && docker compose --env-file .env -f docker-compose.yml -p aamod-ledger up -d --wait'
+ssh raspi 'cd /home/ishan/projects/aamod-ledger && docker compose --env-file .env -f docker-compose.yml -p aamod-ledger ps'
+```
+
+Use the tagged deployment workflow when changing the deployed release. The
+restart policy takes effect when the containers are created or recreated by
+that deployment.
+
 Release tags are managed from `main` and must be annotated SemVer tags (`vMAJOR.MINOR.PATCH`). The current first release is `v0.1.0`; keep the working tree clean, push `main`, create the annotated tag, and push the tag before running the Raspberry Pi preflight or deployment.
 
 Override `RASPI_HOST`, `RASPI_REPO_PATH`, `ENV_FILE`, or `COMPOSE_FILE` when needed. Database backups are manual:
